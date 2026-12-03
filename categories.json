@@ -1,0 +1,12 @@
+{
+  "Gaming": ["TTWO", "RBLX", "NTDOY", "SONY", "U", "NVDA"],
+  "Winter": ["VFC", "COLM", "PII", "GOOS", "CROX"],
+  "Clothes": ["NKE", "LULU", "TJX", "GAP", "UAA", "DECK"],
+  "Food": ["MCD", "KO", "PEP", "GIS", "CMG", "HSY"],
+  "Nuclear Energy": ["CCJ", "CEG", "VST", "OKLO", "SMR", "BWXT", "LEU", "NNE"],
+  "Travel": ["DAL", "UAL", "MAR", "HLT", "RCL", "CCL", "BKNG", "ABNB"],
+  "Movies & Streaming": ["NFLX", "DIS", "SPOT", "CNK", "IMAX", "LION", "AMC"],
+  "Sports & Fitness": ["NKE", "ADDYY", "ONON", "PLNT", "DKNG", "DKS", "PTON"],
+  "Electric Cars & Energy": ["TSLA", "RIVN", "LCID", "LI", "ENPH", "FSLR", "ALB"],
+  "AI & Tech": ["NVDA", "MSFT", "GOOGL", "AMD", "AVGO", "PLTR", "META", "TSM"]
+}
