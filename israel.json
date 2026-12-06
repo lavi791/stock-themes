@@ -1,0 +1,2056 @@
+{
+  "generated_at": "2026-12-06T19:27:01+00:00",
+  "groups": {
+    "Tel Aviv (TASE)": [
+      {
+        "ticker": "ESLT.TA",
+        "name": "Elbit Systems",
+        "name_he": "אלביט מערכות",
+        "yahoo_name": "Elbit Systems Ltd.",
+        "sector": "Industrials",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TEVA.TA",
+        "name": "Teva Pharmaceutical",
+        "name_he": "טבע",
+        "yahoo_name": "Teva Pharmaceutical Industries Limited",
+        "sector": "Healthcare",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "LUMI.TA",
+        "name": "Bank Leumi",
+        "name_he": "בנק לאומי",
+        "yahoo_name": "Bank Leumi le-Israel B.M.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "POLI.TA",
+        "name": "Bank Hapoalim",
+        "name_he": "בנק הפועלים",
+        "yahoo_name": "Bank Hapoalim B.M.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PHOE.TA",
+        "name": "The Phoenix Financial",
+        "name_he": "הפניקס",
+        "yahoo_name": "Phoenix Financial Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TSEM.TA",
+        "name": "Tower Semiconductor",
+        "name_he": "טאואר",
+        "yahoo_name": "Tower Semiconductor Ltd.",
+        "sector": "Technology",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DSCT.TA",
+        "name": "Israel Discount Bank",
+        "name_he": "בנק דיסקונט",
+        "yahoo_name": "Israel Discount Bank Limited",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ENLT.TA",
+        "name": "Enlight Renewable Energy",
+        "name_he": "אנלייט אנרגיה",
+        "yahoo_name": "Enlight Renewable Energy Ltd",
+        "sector": "Utilities",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NVMI.TA",
+        "name": "Nova",
+        "name_he": "נובה",
+        "yahoo_name": "Nova Ltd.",
+        "sector": "Technology",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MZTF.TA",
+        "name": "Mizrahi Tefahot Bank",
+        "name_he": "בנק מזרחי טפחות",
+        "yahoo_name": "Mizrahi Tefahot Bank Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CYBR.TA",
+        "name": "Palo Alto Networks",
+        "name_he": "פאלו אלטו",
+        "yahoo_name": "Palo Alto Networks, Inc.",
+        "sector": "Technology",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "HARL.TA",
+        "name": "Harel Insurance & Finance",
+        "name_he": "הראל השקעות",
+        "yahoo_name": "Harel Insurance Investments & Financial Services Ltd",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CLIS.TA",
+        "name": "Clal Insurance",
+        "name_he": "כלל ביטוח",
+        "yahoo_name": "Clal Insurance Enterprises Holdings Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BEZQ.TA",
+        "name": "Bezeq",
+        "name_he": "בזק",
+        "yahoo_name": "Bezeq The Israel Telecommunication Corp. Ltd",
+        "sector": "Communication Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "OPCE.TA",
+        "name": "OPC Energy",
+        "name_he": "או.פי.סי אנרגיה",
+        "yahoo_name": "OPC Energy Ltd.",
+        "sector": "Utilities",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ORA.TA",
+        "name": "Ormat Technologies",
+        "name_he": "אורמת טכנולוגיות",
+        "yahoo_name": "Ormat Technologies, Inc.",
+        "sector": "Utilities",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NICE.TA",
+        "name": "NICE",
+        "name_he": "נייס",
+        "yahoo_name": "NICE Ltd.",
+        "sector": "Technology",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AZRG.TA",
+        "name": "Azrieli Group",
+        "name_he": "קבוצת עזריאלי",
+        "yahoo_name": "Azrieli Group Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NXSN.TA",
+        "name": "Next Vision",
+        "name_he": "נקסט ויז'ן",
+        "yahoo_name": "NextVision Stabilized Systems, Ltd.",
+        "sector": "Industrials",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NVPT.TA",
+        "name": "Navitas Petroleum",
+        "name_he": "נאוויטס פטרוליום",
+        "yahoo_name": "Navitas Petroleum, Limited Partnership",
+        "sector": "Energy",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TASE.TA",
+        "name": "Tel Aviv Stock Exchange",
+        "name_he": "הבורסה לניירות ערך",
+        "yahoo_name": "The Tel-Aviv Stock Exchange Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MGDL.TA",
+        "name": "Migdal Insurance",
+        "name_he": "מגדל ביטוח",
+        "yahoo_name": "Migdal Insurance and Financial Holdings Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BIG.TA",
+        "name": "BIG Shopping Centers",
+        "name_he": "ביג מרכזי קניות",
+        "yahoo_name": "BIG Shopping Centers Ltd",
+        "sector": "Real Estate",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MGOR.TA",
+        "name": "Mega Or Holdings",
+        "name_he": "מגה אור",
+        "yahoo_name": "Mega Or Holdings Ltd",
+        "sector": "Real Estate",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MMHD.TA",
+        "name": "Menora Mivtachim",
+        "name_he": "מנורה מבטחים",
+        "yahoo_name": "Menora Mivtachim Holdings Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FIBI.TA",
+        "name": "First International Bank",
+        "name_he": "הבנק הבינלאומי",
+        "yahoo_name": "First International Bank of Israel Ltd",
+        "sector": "Financial Services",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ICL.TA",
+        "name": "ICL Group",
+        "name_he": "איי.סי.אל",
+        "yahoo_name": "ICL Group Ltd",
+        "sector": "Basic Materials",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MLSR.TA",
+        "name": "Melisron",
+        "name_he": "מליסרון",
+        "yahoo_name": "Melisron Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CAMT.TA",
+        "name": "Camtek",
+        "name_he": "קמטק",
+        "yahoo_name": "Camtek Ltd.",
+        "sector": "Technology",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NWMD.TA",
+        "name": "NewMed Energy",
+        "name_he": "ניו-מד אנרג'י",
+        "yahoo_name": "NewMed Energy - Limited Partnership",
+        "sector": "Energy",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DORL.TA",
+        "name": "Doral Group Renewable Energy",
+        "name_he": "דוראל אנרגיה",
+        "yahoo_name": "Doral Group Renewable Energy Resources Ltd",
+        "sector": "Utilities",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DLEKG.TA",
+        "name": "Delek Group",
+        "name_he": "קבוצת דלק",
+        "yahoo_name": "Delek Group Ltd.",
+        "sector": "Energy",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "STRS.TA",
+        "name": "Strauss Group",
+        "name_he": "שטראוס",
+        "yahoo_name": "Strauss Group Ltd.",
+        "sector": "Consumer Defensive",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ELAL.TA",
+        "name": "El Al Israel Airlines",
+        "name_he": "אל על",
+        "yahoo_name": "El Al Israel Airlines Ltd.",
+        "sector": "Industrials",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SPEN.TA",
+        "name": "Shapir Engineering",
+        "name_he": "שפיר הנדסה",
+        "yahoo_name": "Shapir Engineering and Industry Ltd",
+        "sector": "Industrials",
+        "index": "TA-35",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MTRX.TA",
+        "name": "Matrix IT",
+        "name_he": "מטריקס",
+        "yahoo_name": "Matrix IT Ltd.",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FTAL.TA",
+        "name": "Fattal Holdings",
+        "name_he": "מלונות פתאל",
+        "yahoo_name": "Fattal Holdings (1998) Ltd",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MAXO.TA",
+        "name": "Max Stock",
+        "name_he": "מקס סטוק",
+        "yahoo_name": "Max Stock Ltd.",
+        "sector": "Consumer Defensive",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ISRA.TA",
+        "name": "Isramco Negev 2",
+        "name_he": "ישראמקו",
+        "yahoo_name": "Isramco Negev 2 Limited Partnership",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ENRG.TA",
+        "name": "Energix Renewable Energies",
+        "name_he": "אנרג'יקס",
+        "yahoo_name": "Energix - Renewable Energies Ltd.",
+        "sector": "Utilities",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RATI.TA",
+        "name": "Ratio Energies",
+        "name_he": "רציו",
+        "yahoo_name": "Ratio Energies - Limited Partnership",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MVNE.TA",
+        "name": "Mivne Real Estate",
+        "name_he": "מבנה נדל\"ן",
+        "yahoo_name": "Mivne Real Estate (K.D) Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RIT1.TA",
+        "name": "Reit 1",
+        "name_he": "ריט 1",
+        "yahoo_name": "Reit 1 Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ELTR.TA",
+        "name": "Electra",
+        "name_he": "אלקטרה",
+        "yahoo_name": "Electra Limited",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SKBN.TA",
+        "name": "Shikun & Binui",
+        "name_he": "שיכון ובינוי",
+        "yahoo_name": "Shikun & Binui Ltd.",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "GNRS.TA",
+        "name": "Generation Capital",
+        "name_he": "ג'נריישן קפיטל",
+        "yahoo_name": "Generation Capital Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BSEN.TA",
+        "name": "Bet Shemesh Engines",
+        "name_he": "מנועי בית שמש",
+        "yahoo_name": "Bet Shemesh Engines Holdings (1997) Ltd",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NOFR.TA",
+        "name": "Nofar Energy",
+        "name_he": "נופר אנרגיה",
+        "yahoo_name": "O.Y. Nofar Energy Ltd",
+        "sector": "Utilities",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PAZ.TA",
+        "name": "Paz Retail and Energy",
+        "name_he": "פז",
+        "yahoo_name": "Paz Retail And Energy Ltd.",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PTNR.TA",
+        "name": "Partner Communications",
+        "name_he": "פרטנר",
+        "yahoo_name": "Partner Communications Company Ltd.",
+        "sector": "Communication Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AMOT.TA",
+        "name": "Amot Investments",
+        "name_he": "אמות",
+        "yahoo_name": "Amot Investments Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DIMRI.TA",
+        "name": "Y.H. Dimri",
+        "name_he": "דמרי",
+        "yahoo_name": "Y.H. Dimri Construction & Development Ltd",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ALHE.TA",
+        "name": "Alony Hetz",
+        "name_he": "אלוני חץ",
+        "yahoo_name": "Alony-Hetz Properties & Investments Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MTAV.TA",
+        "name": "Meitav Investment House",
+        "name_he": "מיטב",
+        "yahoo_name": "Meitav Investment House Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "HLAN.TA",
+        "name": "Hilan",
+        "name_he": "חילן",
+        "yahoo_name": "Hilan Ltd.",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "KEN.TA",
+        "name": "Kenon Holdings",
+        "name_he": "קנון",
+        "yahoo_name": "Kenon Holdings Ltd.",
+        "sector": "Utilities",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CEL.TA",
+        "name": "Cellcom Israel",
+        "name_he": "סלקום",
+        "yahoo_name": "Cellcom Israel Ltd.",
+        "sector": "Communication Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ORL.TA",
+        "name": "Bazan Oil Refineries",
+        "name_he": "בזן (בתי זיקוק)",
+        "yahoo_name": "Oil Refineries Ltd.",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ENOG.TA",
+        "name": "Energean",
+        "name_he": "אנרג'יאן",
+        "yahoo_name": "Energean plc",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FIBIH.TA",
+        "name": "FIBI Holdings",
+        "name_he": "פ.י.ב.י. אחזקות",
+        "yahoo_name": "F.I.B.I. Holdings Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FORTY.TA",
+        "name": "Formula Systems",
+        "name_he": "פורמולה מערכות",
+        "yahoo_name": "Formula Systems (1985) Ltd.",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ONE.TA",
+        "name": "One Technologies",
+        "name_he": "וואן טכנולוגיות",
+        "yahoo_name": "One Software Technologies Ltd",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SAE.TA",
+        "name": "Shufersal",
+        "name_he": "שופרסל",
+        "yahoo_name": "Shufersal Ltd",
+        "sector": "Consumer Defensive",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MSKE.TA",
+        "name": "Meshek Energy",
+        "name_he": "משק אנרגיה",
+        "yahoo_name": "Meshek Energy - Renewable Energies Ltd.",
+        "sector": "Utilities",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TRPZ.TA",
+        "name": "Turpaz Industries",
+        "name_he": "תורפז",
+        "yahoo_name": "Turpaz Industries Ltd",
+        "sector": "Basic Materials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ECNR.TA",
+        "name": "Econergy",
+        "name_he": "אקונרג'י",
+        "yahoo_name": "Econergy Ltd",
+        "sector": "Utilities",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NYAX.TA",
+        "name": "Nayax",
+        "name_he": "נאייקס",
+        "yahoo_name": "Nayax Ltd.",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "INRM.TA",
+        "name": "Inrom Construction",
+        "name_he": "אינרום",
+        "yahoo_name": "Inrom Construction Industries Ltd",
+        "sector": "Basic Materials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ILCO.TA",
+        "name": "Israel Corporation",
+        "name_he": "החברה לישראל",
+        "yahoo_name": "Israel Corporation Ltd",
+        "sector": "Basic Materials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "KSTN.TA",
+        "name": "Keystone REIT",
+        "name_he": "קיסטון ריט",
+        "yahoo_name": "Keystone Infra Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RMLI.TA",
+        "name": "Rami Levy",
+        "name_he": "רמי לוי",
+        "yahoo_name": "Rami Levi Chain Stores Hashikma Marketing 2006 Ltd",
+        "sector": "Consumer Defensive",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ARGO.TA",
+        "name": "Argo Properties",
+        "name_he": "ארגו פרופרטיז",
+        "yahoo_name": "ARGO Properties N.V.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ARPT.TA",
+        "name": "Airport City",
+        "name_he": "איירפורט סיטי",
+        "yahoo_name": "Airport City Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ISCD.TA",
+        "name": "Isracard",
+        "name_he": "ישראכרט",
+        "yahoo_name": "Isracard Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AURA.TA",
+        "name": "Aura Investments",
+        "name_he": "אאורה",
+        "yahoo_name": "Aura Investments Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PRTC.TA",
+        "name": "Priortech",
+        "name_he": "פריורטק",
+        "yahoo_name": "Priortech Ltd",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FOX.TA",
+        "name": "Fox-Wizel",
+        "name_he": "פוקס",
+        "yahoo_name": "Fox-Wizel Ltd.",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ISRO.TA",
+        "name": "Isrotel",
+        "name_he": "ישרוטל",
+        "yahoo_name": "Isrotel Ltd.",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ASHG.TA",
+        "name": "Ashtrom Group",
+        "name_he": "אשטרום",
+        "yahoo_name": "Ashtrom Group Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "GVYM.TA",
+        "name": "Gav-Yam",
+        "name_he": "גב-ים",
+        "yahoo_name": "Gav-Yam Lands Corp. Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "IDIN.TA",
+        "name": "IDI Insurance",
+        "name_he": "איי.די.איי ביטוח",
+        "yahoo_name": "I.D.I. Insurance Company Ltd.",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AYAL.TA",
+        "name": "Ayalon Insurance",
+        "name_he": "איילון ביטוח",
+        "yahoo_name": "Ayalon Insurance Company Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "VRDS.TA",
+        "name": "Veridis Environment",
+        "name_he": "ורידיס",
+        "yahoo_name": "Veridis Environment Ltd",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MISH.TA",
+        "name": "Mivtach Shamir",
+        "name_he": "מבטח שמיר",
+        "yahoo_name": "Mivtach Shamir Holdings Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SCOP.TA",
+        "name": "Scope Metals",
+        "name_he": "סקופ",
+        "yahoo_name": "Scope Metals Group Ltd.",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ISCN.TA",
+        "name": "Israel Canada",
+        "name_he": "ישראל קנדה",
+        "yahoo_name": "Israel Canada (T.R.) Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RMON.TA",
+        "name": "Rimon Consulting & Management",
+        "name_he": "רימון",
+        "yahoo_name": "Rimon Consulting & Management Services Ltd.",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "IES.TA",
+        "name": "IES Holdings",
+        "name_he": "איי.אי.אס",
+        "yahoo_name": "I.E.S Holdings Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DELG.TA",
+        "name": "Delta Galil",
+        "name_he": "דלתא גליל",
+        "yahoo_name": "Delta Galil Industries Ltd.",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MRIN.TA",
+        "name": "More Investment House",
+        "name_he": "מור בית השקעות",
+        "yahoo_name": "Y.D. More Investments Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DNYA.TA",
+        "name": "Danya Cebus",
+        "name_he": "דניה סיבוס",
+        "yahoo_name": "Danya Cebus Ltd.",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RPOL.TA",
+        "name": "R.P. Optical Lab",
+        "name_he": "אר פי אופטיקל לאב",
+        "yahoo_name": "RP Optical Lab Ltd",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "IBI.TA",
+        "name": "IBI Investment House",
+        "name_he": "IBI בית השקעות",
+        "yahoo_name": "I.B.I. Investment House Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "EQTL.TA",
+        "name": "Equital",
+        "name_he": "אקויטל",
+        "yahoo_name": "Equital Ltd.",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DANE.TA",
+        "name": "Danel",
+        "name_he": "דנאל",
+        "yahoo_name": "Danel (Adir Yeoshua) Ltd",
+        "sector": "Healthcare",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NTML.TA",
+        "name": "Neto Malinda",
+        "name_he": "נטו מלינדה",
+        "yahoo_name": "Neto Malinda Trading Ltd.",
+        "sector": "Consumer Defensive",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AFPR.TA",
+        "name": "AFI Properties",
+        "name_he": "אפי נכסים",
+        "yahoo_name": "AFI Properties Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AFRE.TA",
+        "name": "Africa Israel Residences",
+        "name_he": "אפריקה ישראל מגורים",
+        "yahoo_name": "Africa Israel Residences Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BLSR.TA",
+        "name": "Blue Square Real Estate",
+        "name_he": "רבוע כחול נדל\"ן",
+        "yahoo_name": "Blue Square Real Estate Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "YHNF.TA",
+        "name": "M. Yochananof",
+        "name_he": "יוחננוף",
+        "yahoo_name": "M.Yochananof and Sons (1988) Ltd",
+        "sector": "Consumer Defensive",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "LAHAV.TA",
+        "name": "Lahav L.R.",
+        "name_he": "להב",
+        "yahoo_name": "Lahav LR Real Estate Ltd",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PRSK.TA",
+        "name": "Prashkovsky",
+        "name_he": "פרשקובסקי",
+        "yahoo_name": "Prashkovsky Investments and Construction Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SBEN.TA",
+        "name": "Shikun & Binui Energy",
+        "name_he": "שיכון ובינוי אנרגיה",
+        "yahoo_name": "Shikun & Binui Energy Ltd",
+        "sector": "Utilities",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SMT.TA",
+        "name": "Summit Real Estate",
+        "name_he": "סאמיט",
+        "yahoo_name": "Summit Real Estate Holdings Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "OPK.TA",
+        "name": "OPKO Health",
+        "name_he": "אופקו",
+        "yahoo_name": "OPKO Health, Inc.",
+        "sector": "Healthcare",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AZRM.TA",
+        "name": "Azorim",
+        "name_he": "אזורים",
+        "yahoo_name": "Azorim-Investment, Development & Construction Co. Ltd",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TDHR.TA",
+        "name": "Tidhar Group",
+        "name_he": "קבוצת תדהר",
+        "yahoo_name": "Tidhar Group Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "LAPD.TA",
+        "name": "Lapidoth Capital",
+        "name_he": "לפידות קפיטל",
+        "yahoo_name": "Lapidoth Capital Ltd",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CRSM.TA",
+        "name": "Carasso Motors",
+        "name_he": "קרסו מוטורס",
+        "yahoo_name": "Carasso Motors Ltd.",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ELCO.TA",
+        "name": "Elco",
+        "name_he": "אלקו",
+        "yahoo_name": "Elco Ltd.",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AMPA.TA",
+        "name": "Ampa",
+        "name_he": "אמפא",
+        "yahoo_name": "Ampa Ltd",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AMRM.TA",
+        "name": "Amram Avraham Construction",
+        "name_he": "עמרם אברהם",
+        "yahoo_name": "Amram Avraham Construction Company Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TMRP.TA",
+        "name": "Tamar Petroleum",
+        "name_he": "תמר פטרוליום",
+        "yahoo_name": "Tamar Petroleum Ltd",
+        "sector": "Energy",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "UNMI.TA",
+        "name": "Universal Motors Israel",
+        "name_he": "יוניברסל מוטורס",
+        "yahoo_name": "Universal Motors Israel Ltd",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "VILR.TA",
+        "name": "Villar International",
+        "name_he": "וילאר",
+        "yahoo_name": "Villar International Ltd.",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TLSY.TA",
+        "name": "Telsys",
+        "name_he": "טלסיס",
+        "yahoo_name": "Telsys Ltd.",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ISRS.TA",
+        "name": "Isras Investment",
+        "name_he": "ישרס",
+        "yahoo_name": "Isras Investment Company Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "WESR.TA",
+        "name": "WeSure Global Tech",
+        "name_he": "ווישור",
+        "yahoo_name": "Wesure Global Tech Ltd",
+        "sector": "Financial Services",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AFHL.TA",
+        "name": "Afcon Holdings",
+        "name_he": "אפקון",
+        "yahoo_name": "Afcon Holdings Ltd",
+        "sector": "Technology",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ISHI.TA",
+        "name": "Israel Shipyards",
+        "name_he": "מספנות ישראל",
+        "yahoo_name": "Israel Shipyards Industries Ltd",
+        "sector": "Basic Materials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DLTI.TA",
+        "name": "Delta Israel Brands",
+        "name_he": "דלתא ישראל מותגים",
+        "yahoo_name": "Delta Israel Brands Ltd",
+        "sector": "Consumer Cyclical",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DRTS.TA",
+        "name": "Alpha Tau Medical",
+        "name_he": "אלפא תאו",
+        "yahoo_name": "Alpha Tau Medical Ltd.",
+        "sector": "Healthcare",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BGRA.TA",
+        "name": "Bagira M. Holdings",
+        "name_he": "בגירה",
+        "yahoo_name": "Bagira M. Holdings Ltd.",
+        "sector": "Industrials",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AVSR.TA",
+        "name": "Avisror",
+        "name_he": "אביסרור",
+        "yahoo_name": "Avisror and Sons Building and Development Works Ltd",
+        "sector": "Real Estate",
+        "index": "TA-90",
+        "currency": "ILA",
+        "last_price_date": "2026-12-04"
+      }
+    ],
+    "Israeli stocks in the US": [
+      {
+        "ticker": "TEVA",
+        "name": "Teva Pharmaceutical",
+        "name_he": "טבע",
+        "yahoo_name": "Teva Pharmaceutical Industries Limited",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": "TEVA.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CHKP",
+        "name": "Check Point Software",
+        "name_he": "צ'ק פוינט",
+        "yahoo_name": "Check Point Software Technologies Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NICE",
+        "name": "NICE",
+        "name_he": "נייס",
+        "yahoo_name": "NICE Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "NICE.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "WIX",
+        "name": "Wix.com",
+        "name_he": "וויקס",
+        "yahoo_name": "Wix.com Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MNDY",
+        "name": "monday.com",
+        "name_he": "מאנדיי.קום",
+        "yahoo_name": "monday.com Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "GLBE",
+        "name": "Global-e Online",
+        "name_he": "גלובל-אי",
+        "yahoo_name": "Global-E Online Ltd.",
+        "sector": "Consumer Cyclical",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SEDG",
+        "name": "SolarEdge",
+        "name_he": "סולאראדג'",
+        "yahoo_name": "SolarEdge Technologies, Inc.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ESLT",
+        "name": "Elbit Systems",
+        "name_he": "אלביט מערכות",
+        "yahoo_name": "Elbit Systems Ltd.",
+        "sector": "Industrials",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "ESLT.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TSEM",
+        "name": "Tower Semiconductor",
+        "name_he": "טאואר",
+        "yahoo_name": "Tower Semiconductor Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "TSEM.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NVMI",
+        "name": "Nova",
+        "name_he": "נובה",
+        "yahoo_name": "Nova Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "NVMI.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CAMT",
+        "name": "Camtek",
+        "name_he": "קמטק",
+        "yahoo_name": "Camtek Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": "CAMT.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FVRR",
+        "name": "Fiverr",
+        "name_he": "פייבר",
+        "yahoo_name": "Fiverr International Ltd.",
+        "sector": "Communication Services",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "INMD",
+        "name": "InMode",
+        "name_he": "אינמוד",
+        "yahoo_name": "InMode Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PLTK",
+        "name": "Playtika",
+        "name_he": "פלייטיקה",
+        "yahoo_name": "Playtika Holding Corp.",
+        "sector": "Communication Services",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ZIM",
+        "name": "ZIM Integrated Shipping",
+        "name_he": "צים",
+        "yahoo_name": "ZIM Integrated Shipping Services Ltd.",
+        "sector": "Industrials",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ORA",
+        "name": "Ormat Technologies",
+        "name_he": "אורמת טכנולוגיות",
+        "yahoo_name": "Ormat Technologies, Inc.",
+        "sector": "Utilities",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": "ORA.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ICL",
+        "name": "ICL Group",
+        "name_he": "איי.סי.אל",
+        "yahoo_name": "ICL Group Ltd",
+        "sector": "Basic Materials",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": "ICL.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "KRNT",
+        "name": "Kornit Digital",
+        "name_he": "קורנית",
+        "yahoo_name": "Kornit Digital Ltd.",
+        "sector": "Industrials",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NNOX",
+        "name": "Nano-X Imaging",
+        "name_he": "ננו-אקס",
+        "yahoo_name": "Nano-X Imaging Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CLBT",
+        "name": "Cellebrite",
+        "name_he": "סלברייט",
+        "yahoo_name": "Cellebrite DI Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RSKD",
+        "name": "Riskified",
+        "name_he": "ריסקיפייד",
+        "yahoo_name": "Riskified Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SSYS",
+        "name": "Stratasys",
+        "name_he": "סטרטסיס",
+        "yahoo_name": "Stratasys Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ITRN",
+        "name": "Ituran",
+        "name_he": "איתוראן",
+        "yahoo_name": "Ituran Location and Control Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ODD",
+        "name": "Oddity Tech",
+        "name_he": "אודיטי",
+        "yahoo_name": "Oddity Tech Ltd.",
+        "sector": "Consumer Defensive",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CGNT",
+        "name": "Cognyte Software",
+        "name_he": "קוגנייט",
+        "yahoo_name": "Cognyte Software Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NYAX",
+        "name": "Nayax",
+        "name_he": "נאייקס",
+        "yahoo_name": "Nayax Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "NYAX.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ALLT",
+        "name": "Allot",
+        "name_he": "אלוט",
+        "yahoo_name": "Allot Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "ALLT.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SILC",
+        "name": "Silicom",
+        "name_he": "סיליקום",
+        "yahoo_name": "Silicom Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "AUDC",
+        "name": "AudioCodes",
+        "name_he": "אודיוקודס",
+        "yahoo_name": "AudioCodes Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "AUDC.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PAYO",
+        "name": "Payoneer",
+        "name_he": "פיוניר",
+        "yahoo_name": "Payoneer Global Inc.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PGY",
+        "name": "Pagaya Technologies",
+        "name_he": "פגאיה",
+        "yahoo_name": "Pagaya Technologies Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "URGN",
+        "name": "UroGen Pharma",
+        "name_he": "יורוג'ן",
+        "yahoo_name": "UroGen Pharma Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CRNT",
+        "name": "Ceragon Networks",
+        "name_he": "סרגון",
+        "yahoo_name": "Ceragon Networks Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MBLY",
+        "name": "Mobileye",
+        "name_he": "מובילאיי",
+        "yahoo_name": "Mobileye Global Inc.",
+        "sector": "Consumer Cyclical",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "INVZ",
+        "name": "Innoviz Technologies",
+        "name_he": "אינוביז",
+        "yahoo_name": "Innoviz Technologies Ltd.",
+        "sector": "Consumer Cyclical",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ARBE",
+        "name": "Arbe Robotics",
+        "name_he": "ארבה רובוטיקס",
+        "yahoo_name": "Arbe Robotics Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": "ARBE.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "VLN",
+        "name": "Valens Semiconductor",
+        "name_he": "ואלנס",
+        "yahoo_name": "Valens Semiconductor Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FROG",
+        "name": "JFrog",
+        "name_he": "ג'ייפרוג",
+        "yahoo_name": "JFrog Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SMWB",
+        "name": "Similarweb",
+        "name_he": "סימילרווב",
+        "yahoo_name": "Similarweb Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "TBLA",
+        "name": "Taboola",
+        "name_he": "טאבולה",
+        "yahoo_name": "Taboola.com Ltd.",
+        "sector": "Communication Services",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "LMND",
+        "name": "Lemonade",
+        "name_he": "למונייד",
+        "yahoo_name": "Lemonade, Inc.",
+        "sector": "Financial Services",
+        "currency": "USD",
+        "exchange": "NYQ",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "VRNS",
+        "name": "Varonis Systems",
+        "name_he": "ורוניס",
+        "yahoo_name": "Varonis Systems, Inc.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DOX",
+        "name": "Amdocs",
+        "name_he": "אמדוקס",
+        "yahoo_name": "Amdocs Limited",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RDWR",
+        "name": "Radware",
+        "name_he": "רדוויר",
+        "yahoo_name": "Radware Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "GILT",
+        "name": "Gilat Satellite Networks",
+        "name_he": "גילת רשתות לווין",
+        "yahoo_name": "Gilat Satellite Networks Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "GILT.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "FORTY",
+        "name": "Formula Systems",
+        "name_he": "פורמולה מערכות",
+        "yahoo_name": "Formula Systems (1985) Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "FORTY.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "KMDA",
+        "name": "Kamada",
+        "name_he": "קמהדע",
+        "yahoo_name": "Kamada Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "KMDA.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CGEN",
+        "name": "Compugen",
+        "name_he": "קומפיוג'ן",
+        "yahoo_name": "Compugen Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": "CGEN.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PLX",
+        "name": "Protalix BioTherapeutics",
+        "name_he": "פרוטליקס",
+        "yahoo_name": "Protalix BioTherapeutics, Inc.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "ASE",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BLRX",
+        "name": "BioLineRx",
+        "name_he": "ביוליין",
+        "yahoo_name": "BioLineRx Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": "BLRX.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "BWAY",
+        "name": "Brainsway",
+        "name_he": "בריינסוויי",
+        "yahoo_name": "BrainsWay Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": "BWAY.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "MDWD",
+        "name": "MediWound",
+        "name_he": "מדיוונד",
+        "yahoo_name": "MediWound Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "NNDM",
+        "name": "Nano Dimension",
+        "name_he": "ננו דיימנשן",
+        "yahoo_name": "Nano Dimension Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ELLO",
+        "name": "Ellomay Capital",
+        "name_he": "אלומיי קפיטל",
+        "yahoo_name": "Ellomay Capital Ltd.",
+        "sector": "Utilities",
+        "currency": "USD",
+        "exchange": "ASE",
+        "dual_listed_with": "ELLO.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "PERI",
+        "name": "Perion Network",
+        "name_he": "פריון",
+        "yahoo_name": "Perion Network Ltd.",
+        "sector": "Communication Services",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "PERI.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CEVA",
+        "name": "CEVA",
+        "name_he": "סיווה",
+        "yahoo_name": "CEVA, Inc.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RDCM",
+        "name": "Radcom",
+        "name_he": "רדקום",
+        "yahoo_name": "RADCOM Ltd.",
+        "sector": "Communication Services",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ENLT",
+        "name": "Enlight Renewable Energy",
+        "name_he": "אנלייט אנרגיה",
+        "yahoo_name": "Enlight Renewable Energy Ltd",
+        "sector": "Utilities",
+        "currency": "USD",
+        "exchange": "NMS",
+        "dual_listed_with": "ENLT.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "SLGL",
+        "name": "Sol-Gel Technologies",
+        "name_he": "סול-ג'ל",
+        "yahoo_name": "Sol-Gel Technologies Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "EVGN",
+        "name": "Evogene",
+        "name_he": "אבוג'ן",
+        "yahoo_name": "Evogene Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": "EVGN.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ORMP",
+        "name": "Oramed Pharmaceuticals",
+        "name_he": "אורמד",
+        "yahoo_name": "Oramed Pharmaceuticals Inc.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": "ORMP.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ICCM",
+        "name": "IceCure Medical",
+        "name_he": "אייסקיור",
+        "yahoo_name": "IceCure Medical Ltd",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "DRTS",
+        "name": "Alpha Tau Medical",
+        "name_he": "אלפא תאו",
+        "yahoo_name": "Alpha Tau Medical Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": "DRTS.TA",
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "GAUZ",
+        "name": "Gauzy",
+        "name_he": "גאוזי",
+        "yahoo_name": "Gauzy Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NGM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ELTK",
+        "name": "Eltek",
+        "name_he": "אלטק",
+        "yahoo_name": "Eltek Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ENLV",
+        "name": "Enlivex Therapeutics",
+        "name_he": "אנליבקס",
+        "yahoo_name": "Enlivex Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "ENTX",
+        "name": "Entera Bio",
+        "name_he": null,
+        "yahoo_name": "Entera Bio Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "CMMB",
+        "name": "Chemomab Therapeutics",
+        "name_he": null,
+        "yahoo_name": "Chemomab Therapeutics Ltd.",
+        "sector": "Healthcare",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "WLDS",
+        "name": "Wearable Devices",
+        "name_he": null,
+        "yahoo_name": "Wearable Devices Ltd.",
+        "sector": "Technology",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      },
+      {
+        "ticker": "RVSN",
+        "name": "Rail Vision",
+        "name_he": null,
+        "yahoo_name": "Rail Vision Ltd.",
+        "sector": "Industrials",
+        "currency": "USD",
+        "exchange": "NCM",
+        "dual_listed_with": null,
+        "last_price_date": "2026-12-04"
+      }
+    ]
+  },
+  "notes": "ILA = agorot (1/100 of a shekel); divide .TA prices by 100 to get ILS (₪). Every .TA ticker here is reported by Yahoo in ILA; US tickers are USD. TASE trades Mon-Fri since 5 Jan 2026 (first Friday session 9 Jan 2026; previously Sun-Thu). Yahoo intraday bars run ~09:55-17:30 Israel time Mon-Thu and ~09:55-13:50 on Fri (= 07:55-15:30 / 07:55-11:50 UTC in winter, one hour earlier in summer, Asia/Jerusalem DST). Closed on Jewish holidays and holiday eves. 'index' TA-90 means the stock is in the TA-125 but not the TA-35. dual_listed_with points to the same company's Tel Aviv line.",
+  "sources": {
+    "index_membership": "he.wikipedia.org Template:מדד תל אביב בסיס/נתונים (bot-updated daily from TASE/Maya)",
+    "prices_names_sectors_currency": "Yahoo Finance via yfinance"
+  },
+  "dropped": [
+    {
+      "ticker": "CYBR",
+      "name": "CyberArk",
+      "group": "Israeli stocks in the US",
+      "reason": "no price history in the last month; CyberArk was acquired by Palo Alto Networks; the Tel Aviv line now trades as CYBR.TA (Palo Alto Networks)"
+    },
+    {
+      "ticker": "SPNS",
+      "name": "Sapiens International",
+      "group": "Israeli stocks in the US",
+      "reason": "no price history in the last month; Sapiens was taken private (Advent International deal)"
+    },
+    {
+      "ticker": "TARO",
+      "name": "Taro Pharmaceutical",
+      "group": "Israeli stocks in the US",
+      "reason": "no price history in the last month; Taro was taken private by Sun Pharma (2024)"
+    },
+    {
+      "ticker": "MGIC",
+      "name": "Magic Software",
+      "group": "Israeli stocks in the US",
+      "reason": "no price history in the last month; Magic Software no longer has a live Nasdaq quote on Yahoo (merged/delisted)"
+    },
+    {
+      "ticker": "PTNR",
+      "name": "Partner Communications",
+      "group": "Israeli stocks in the US",
+      "reason": "no price history in the last month; Partner's US ADS is no longer quoted; the Tel Aviv line PTNR.TA is kept"
+    }
+  ]
+}

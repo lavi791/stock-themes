@@ -1,16 +1,34 @@
 #!/usr/bin/env python3
-"""Fetch stock data for every ticker in categories.json via yfinance.
+"""Fetch prices and fundamentals for every ticker the site shows, via yfinance.
 
-Writes site/data/stocks.json. Tickers that fail are retried (RETRIES extra passes, with a pause) and then
-skipped with a warning. A ticker whose last close is older than STALE_DAYS is treated as failed
-(usually delisted or taken private: Yahoo keeps returning the last few old bars).
-Usage: python3 scripts/fetch_data.py
+Universe: the S&P 500 (sp500.json) + every theme ticker (categories.json) + the ETF list (etfs.json)
++ Israeli stocks (israel.json: Tel Aviv .TA lines and US-listed Israeli companies).
+
+Currency: Yahoo quotes .TA stocks in ILA (agorot). Prices, 52-week range and histories are divided by 100 and
+written as ILS (shekels); market cap from Yahoo is already in ILS. summary.json carries fx.ILS (shekels per dollar)
+so the page can sort and filter mixed-currency lists in dollars.
+
+Prices: batched yf.download() calls (CHUNK tickers each, threads on), 5 years of daily bars.
+Fundamentals (.info: name, market cap, P/E, dividend yield, summary, sector, ETF expense ratio/AUM...):
+slow, one request per ticker, so they are cached in site/data/fundamentals.json. Tickers missing from the
+cache are always fetched; cached entries older than FUND_TTL_H are refreshed oldest first, at most
+MAX_REFRESH per run, so an hourly run stays short and every ticker is refreshed about once a day.
+News is fetched only for theme stocks and cached for NEWS_TTL_H.
+
+Output:
+  site/data/summary.json         everything the tables need, for every ticker (small sparkline only)
+  site/data/stocks/<TICKER>.json per-ticker detail (1Y daily + 5Y weekly closes, summary, news, holdings)
+  site/data/fundamentals.json    the fundamentals/news cache (committed so the next run can reuse it)
+
+A ticker whose newest close is older than STALE_DAYS counts as failed (delisted / taken private).
+Usage: python3 scripts/fetch_data.py [--max-refresh N] [--skip-fundamentals]
 """
+import argparse
 import json
 import logging
 import math
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -18,12 +36,35 @@ import yfinance as yf
 
 ROOT = Path(__file__).resolve().parent.parent
 CATEGORIES = ROOT / "categories.json"
-OUT = ROOT / "site" / "data" / "stocks.json"
-DELAY = 1.0  # seconds between tickers, to be polite
+SP500 = ROOT / "sp500.json"
+ETFS = ROOT / "etfs.json"
+ISRAEL = ROOT / "israel.json"
+DATA = ROOT / "site" / "data"
+SUMMARY = DATA / "summary.json"
+FUNDAMENTALS = DATA / "fundamentals.json"
+DETAIL_DIR = DATA / "stocks"
+LEGACY = DATA / "stocks.json"
+
 BENCHMARK = "SPY"
-RETRIES = 2        # extra passes over failed tickers
-RETRY_PAUSE = 5.0  # seconds before each retry pass
-STALE_DAYS = 10    # last close older than this (calendar days) => treat as failed
+CHUNK = 100          # tickers per yf.download call
+CHUNK_PAUSE = 2.0    # seconds between download chunks
+RETRIES = 2          # extra download passes for tickers that came back empty
+RETRY_PAUSE = 5.0
+STALE_DAYS = 10      # newest close older than this (calendar days) => failed
+INFO_DELAY = 0.25    # seconds between per-ticker .info calls, to be polite
+FUND_TTL_H = 20      # refresh cached fundamentals older than this many hours...
+MAX_REFRESH = 100    # ...but at most this many per run (tickers missing from the cache don't count)
+NEWS_TTL_H = 3
+SPARK_POINTS = 60
+SUBUNITS = {"ILA": ("ILS", 100), "GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100)}
+
+# yfinance sector names -> GICS names used by the S&P 500 list, so non-S&P theme stocks group cleanly.
+SECTOR_MAP = {
+    "Technology": "Information Technology", "Healthcare": "Health Care", "Financial Services": "Financials",
+    "Consumer Cyclical": "Consumer Discretionary", "Consumer Defensive": "Consumer Staples",
+    "Basic Materials": "Materials", "Communication Services": "Communication Services", "Energy": "Energy",
+    "Industrials": "Industrials", "Real Estate": "Real Estate", "Utilities": "Utilities",
+}
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("fetch")
@@ -31,7 +72,6 @@ logging.getLogger("yfinance").setLevel(logging.CRITICAL)
 
 
 def num(v):
-    """Return a JSON-safe float or None."""
     try:
         f = float(v)
     except (TypeError, ValueError):
@@ -39,10 +79,23 @@ def num(v):
     return None if math.isnan(f) or math.isinf(f) else f
 
 
+def rnd(v, d=2):
+    v = num(v)
+    return None if v is None else round(v, d)
+
+
+def rpx(v):
+    """Round a price: 2 decimals, more for sub-dollar prices."""
+    v = num(v)
+    if v is None:
+        return None
+    return round(v, 2) if abs(v) >= 1 else round(v, 4)
+
+
 def pct(a, b):
     if a is None or b is None or b == 0:
         return None
-    return (a / b - 1) * 100
+    return round((a / b - 1) * 100, 2)
 
 
 def close_on_or_before(series, ts):
@@ -50,18 +103,32 @@ def close_on_or_before(series, ts):
     return num(s.iloc[-1]) if len(s) else None
 
 
-def series_points(s, decimals=2):
-    return [[d.strftime("%Y-%m-%d"), round(float(v), decimals)] for d, v in s.items() if num(v) is not None]
+def series_points(s):
+    return [[d.strftime("%Y-%m-%d"), rpx(v)] for d, v in s.items() if num(v) is not None]
 
 
-def trim(text, limit=400):
+def trim(text, limit=600):
     if not text:
         return None
-    text = " ".join(text.split())
+    text = " ".join(str(text).split())
     if len(text) <= limit:
         return text
-    cut = text[:limit].rsplit(" ", 1)[0]
-    return cut.rstrip(",;:") + "…"
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def now_utc():
+    return datetime.now(timezone.utc)
+
+
+def iso(dt):
+    return dt.isoformat(timespec="seconds")
+
+
+def age_hours(stamp):
+    try:
+        return (now_utc() - datetime.fromisoformat(stamp)).total_seconds() / 3600
+    except (TypeError, ValueError):
+        return float("inf")
 
 
 def parse_news(raw):
@@ -70,11 +137,8 @@ def parse_news(raw):
         try:
             c = item.get("content", item)
             title = c.get("title")
-            link = (
-                (c.get("canonicalUrl") or {}).get("url")
-                or (c.get("clickThroughUrl") or {}).get("url")
-                or c.get("link")
-            )
+            link = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url")
+                    or c.get("link"))
             publisher = (c.get("provider") or {}).get("displayName") or c.get("publisher")
             date = c.get("pubDate") or c.get("displayTime")
             if not date and c.get("providerPublishTime"):
@@ -88,157 +152,390 @@ def parse_news(raw):
     return out
 
 
-def fetch(ticker, with_details=True):
-    t = yf.Ticker(ticker)
-    hist = t.history(period="5y", interval="1d", auto_adjust=True)
-    if hist is None or hist.empty or "Close" not in hist:
-        raise ValueError("no price history")
-    close = hist["Close"].dropna()
-    if close.index.tz is not None:
-        close.index = close.index.tz_localize(None)
-    if len(close) < 2:
-        raise ValueError("not enough history")
+# ---------------------------------------------------------------- prices
+def download_prices(tickers):
+    """Return {ticker: DataFrame[Close, High, Low]} (tz-naive, NaN rows dropped) for tickers with usable data."""
+    frames, todo = {}, list(tickers)
+    for attempt in range(RETRIES + 1):
+        if not todo:
+            break
+        if attempt:
+            log.info("price retry pass %d for %d ticker(s): %s", attempt, len(todo), " ".join(todo[:30]))
+            time.sleep(RETRY_PAUSE)
+        missing = []
+        for i in range(0, len(todo), CHUNK):
+            chunk = todo[i:i + CHUNK]
+            if i:
+                time.sleep(CHUNK_PAUSE)
+            try:
+                df = yf.download(chunk, period="5y", interval="1d", group_by="ticker", auto_adjust=True,
+                                 threads=True, progress=False)
+            except Exception as e:  # noqa: BLE001
+                log.info("download chunk failed (%s)", e)
+                missing += chunk
+                continue
+            for tk in chunk:
+                try:
+                    sub = df[tk] if isinstance(df.columns, pd.MultiIndex) else df
+                    sub = sub[["Close", "High", "Low"]].dropna(subset=["Close"])
+                except (KeyError, TypeError):
+                    missing.append(tk)
+                    continue
+                if len(sub) < 2:
+                    missing.append(tk)
+                    continue
+                if sub.index.tz is not None:
+                    sub.index = sub.index.tz_localize(None)
+                frames[tk] = sub
+            log.info("prices: chunk %d-%d done (%d ok so far)", i + 1, i + len(chunk), len(frames))
+        todo = missing
+    return frames
 
+
+def fix_unit_jumps(tk, df):
+    """Yahoo sometimes stores a stretch of a sub-unit (agorot) series in the main unit, so the history jumps by
+    ~100x overnight (e.g. many .TA stocks before 2026-05-18). Trust the newest bar and rescale earlier segments."""
+    close = df["Close"]
+    r = (close / close.shift(1)).to_numpy()
+    factor, factors = 1.0, [1.0] * len(close)
+    for i in range(len(close) - 1, 0, -1):
+        factors[i] = factor
+        if r[i] > 30:          # bars before i are ~100x too small
+            factor *= 100.0
+        elif r[i] < 1 / 30:    # bars before i are ~100x too large
+            factor /= 100.0
+    factors[0] = factor
+    if any(f != 1.0 for f in factors):
+        log.info("%-8s fixed %d bar(s) stored in the wrong unit", tk, sum(f != 1.0 for f in factors))
+        df = df.mul(pd.Series(factors, index=df.index), axis=0)
+    return df
+
+
+def price_metrics(tk, df):
+    close = df["Close"]
     last_ts = close.index[-1]
     age = (pd.Timestamp.now() - last_ts).days
     if age > STALE_DAYS:
         raise ValueError(f"stale data: last close {last_ts.date()} ({age} days ago), probably delisted")
-    price = num(close.iloc[-1])
-    prev = num(close.iloc[-2])
-    one_year = close[close.index > last_ts - pd.DateOffset(years=1)]
+    price, prev = num(close.iloc[-1]), num(close.iloc[-2])
+    one_year = df[df.index > last_ts - pd.DateOffset(years=1)]
     weekly = close.resample("W-FRI").last().dropna()
-
-    d = {
-        "ticker": ticker,
-        "price": price,
+    return {
+        "price": rpx(price),
         "change_1d": pct(price, prev),
         "return_1m": pct(price, close_on_or_before(close, last_ts - pd.DateOffset(months=1))),
         "return_6m": pct(price, close_on_or_before(close, last_ts - pd.DateOffset(months=6))),
         "return_ytd": pct(price, close_on_or_before(close, datetime(last_ts.year - 1, 12, 31, 23, 59))),
         "return_1y": pct(price, close_on_or_before(close, last_ts - pd.DateOffset(years=1))),
         "return_5y": pct(price, num(close.iloc[0])) if (last_ts - close.index[0]).days > 365 * 4.5 else None,
-        "history_1y": series_points(one_year),
-        "history_5y_weekly": series_points(weekly),
+        "low_52w": rpx(one_year["Low"].min() if one_year["Low"].notna().any() else one_year["Close"].min()),
+        "high_52w": rpx(one_year["High"].max() if one_year["High"].notna().any() else one_year["Close"].max()),
         "last_close_date": last_ts.strftime("%Y-%m-%d"),
+        "_close_1y": one_year["Close"],
+        "_weekly": weekly,
     }
-    if not with_details:
-        return d
 
-    info = {}
-    try:
-        info = t.info or {}
-    except Exception as e:  # noqa: BLE001
-        log.warning("%s: info failed (%s)", ticker, e)
 
-    dy = num(info.get("dividendYield"))
-    # Recent yfinance reports dividendYield in percent (2.24 = 2.24%). Fall back to the trailing fraction.
+# ---------------------------------------------------------------- fundamentals
+def fetch_info(tk, is_etf):
+    t = yf.Ticker(tk)
+    info = t.info or {}
+    if not info or (info.get("quoteType") is None and info.get("longName") is None and info.get("shortName") is None):
+        raise ValueError("empty info")
+    etf = is_etf or info.get("quoteType") == "ETF"
+    dy = num(info.get("dividendYield"))  # recent yfinance: percent (2.24 = 2.24%)
     if dy is None and num(info.get("trailingAnnualDividendYield")):
         dy = num(info.get("trailingAnnualDividendYield")) * 100
-    d.update({
-        "name": info.get("longName") or info.get("shortName") or ticker,
-        "currency": info.get("currency") or "USD",
+    if dy is None and etf and num(info.get("yield")) is not None:
+        dy = num(info.get("yield")) * 100
+    d = {
+        "fetched_at": iso(now_utc()),
+        "type": "etf" if etf else "stock",
+        "name": info.get("longName") or info.get("shortName"),
+        "currency": info.get("currency"),
         "exchange": info.get("fullExchangeName") or info.get("exchange"),
-        "market_cap": num(info.get("marketCap")),
-        "pe": num(info.get("trailingPE")),
-        "forward_pe": num(info.get("forwardPE")),
-        "dividend_yield": dy,
-        "beta": num(info.get("beta")),
-        "low_52w": num(info.get("fiftyTwoWeekLow")) or num(one_year.min()),
-        "high_52w": num(info.get("fiftyTwoWeekHigh")) or num(one_year.max()),
-        "industry": info.get("industry"),
-        "sector": info.get("sector"),
-        "website": info.get("website"),
-        "employees": info.get("fullTimeEmployees"),
+        "info_price": num(info.get("regularMarketPrice") or info.get("currentPrice") or info.get("navPrice")),
+        "financial_currency": info.get("financialCurrency"),
+        "dividend_yield": rnd(dy, 3),
         "summary": trim(info.get("longBusinessSummary")),
-    })
-    try:
-        d["news"] = parse_news(t.news)
-    except Exception as e:  # noqa: BLE001
-        log.warning("%s: news failed (%s)", ticker, e)
-        d["news"] = []
+        "website": info.get("website"),
+    }
+    if etf:
+        er = num(info.get("netExpenseRatio"))
+        if er is None and num(info.get("annualReportExpenseRatio")) is not None:
+            er = num(info.get("annualReportExpenseRatio")) * 100
+        d.update({
+            "expense_ratio": rnd(er, 3),
+            "aum": num(info.get("totalAssets")),
+            "category": info.get("category"),
+            "fund_family": info.get("fundFamily"),
+            "beta": rnd(info.get("beta3Year") or info.get("beta"), 2),
+        })
+        try:
+            th = t.funds_data.top_holdings
+            if th is not None and len(th):
+                d["holdings"] = [[str(sym), str(row.get("Name") or sym), rnd(num(row.get("Holding Percent")) * 100, 2)
+                                  if num(row.get("Holding Percent")) is not None else None]
+                                 for sym, row in th.head(10).iterrows()]
+        except Exception:  # noqa: BLE001
+            pass
+    else:
+        d.update({
+            "market_cap": num(info.get("marketCap")),
+            "pe": rnd(info.get("trailingPE"), 2),
+            # Yahoo mixes currencies in forward P/E when the quote and the reports differ (e.g. ILA vs USD).
+            "forward_pe": rnd(info.get("forwardPE"), 2) if (info.get("currency") == info.get("financialCurrency")
+                                                             or info.get("currency") not in SUBUNITS) else None,
+            "beta": rnd(info.get("beta"), 2),
+            "industry": info.get("industry"),
+            "sector": info.get("sector"),
+            "employees": info.get("fullTimeEmployees"),
+        })
     return d
 
 
-def equal_weight_index(members):
-    """Equal-weight index (start = 100) built from daily returns of the members' 1y histories."""
-    frames = {}
-    for s in members:
-        if s.get("history_1y"):
-            ser = pd.Series({p[0]: p[1] for p in s["history_1y"]})
-            frames[s["ticker"]] = ser
-    if not frames:
-        return []
-    df = pd.DataFrame(frames).sort_index()
-    rets = df.pct_change().mean(axis=1, skipna=True).fillna(0)
-    idx = 100 * (1 + rets).cumprod()
-    return [[d, round(float(v), 2)] for d, v in idx.items()]
-
-
-def avg(values):
-    vals = [v for v in values if v is not None]
-    return sum(vals) / len(vals) if vals else None
-
-
-def main():
-    categories = json.loads(CATEGORIES.read_text())
-    tickers = list(dict.fromkeys(t.upper() for ts in categories.values() for t in ts))
-    stocks, failed = {}, []
-
-    todo = tickers
-    for attempt in range(RETRIES + 1):
+def refresh_fundamentals(cache, tickers, etf_set, max_refresh):
+    missing = [t for t in tickers if t not in cache]
+    stale = sorted((t for t in tickers if t in cache and age_hours(cache[t].get("fetched_at")) > FUND_TTL_H),
+                   key=lambda t: cache[t].get("fetched_at") or "")
+    todo = missing + stale[:max_refresh]
+    log.info("fundamentals: %d cached, %d missing, %d stale -> fetching %d", len(tickers) - len(missing),
+             len(missing), len(stale), len(todo))
+    for attempt in range(2):
         if attempt:
             if not todo:
                 break
-            log.info("retry pass %d for %d ticker(s): %s", attempt, len(todo), ", ".join(todo))
+            log.info("fundamentals retry for %d ticker(s)", len(todo))
             time.sleep(RETRY_PAUSE)
         failed = []
         for i, tk in enumerate(todo):
             if i:
-                time.sleep(DELAY)
+                time.sleep(INFO_DELAY)
             try:
-                stocks[tk] = fetch(tk)
-                log.info("ok   %-6s %s", tk, stocks[tk].get("name"))
+                new = fetch_info(tk, tk in etf_set)
+                old = cache.get(tk, {})
+                if "news" in old:  # keep the news cache across fundamentals refreshes
+                    new["news"], new["news_at"] = old["news"], old.get("news_at")
+                cache[tk] = new
             except Exception as e:  # noqa: BLE001
                 failed.append(tk)
-                level = log.warning if attempt == RETRIES else log.info
-                level("%s %-6s fetch failed: %s", "skip" if attempt == RETRIES else "fail", tk, e)
+                log.info("info %-6s failed: %s", tk, e)
+            if (i + 1) % 100 == 0:
+                log.info("fundamentals: %d/%d", i + 1, len(todo))
         todo = failed
+    if todo:
+        log.warning("fundamentals still failing (kept old data if any): %s", ", ".join(todo))
 
-    benchmark = None
+
+def refresh_news(cache, tickers):
+    todo = [t for t in tickers if t in cache and age_hours(cache[t].get("news_at")) > NEWS_TTL_H]
+    log.info("news: refreshing %d of %d theme tickers", len(todo), len(tickers))
+    for i, tk in enumerate(todo):
+        if i:
+            time.sleep(INFO_DELAY)
+        try:
+            cache[tk]["news"] = parse_news(yf.Ticker(tk).news)
+            cache[tk]["news_at"] = iso(now_utc())
+        except Exception as e:  # noqa: BLE001
+            log.info("news %-6s failed: %s", tk, e)
+
+
+# ---------------------------------------------------------------- output helpers
+def equal_weight_index(closes):
+    if not closes:
+        return []
+    df = pd.DataFrame(closes).sort_index()
+    rets = df.pct_change().mean(axis=1, skipna=True).fillna(0)
+    idx = 100 * (1 + rets).cumprod()
+    return [[d.strftime("%Y-%m-%d"), round(float(v), 2)] for d, v in idx.items()]
+
+
+def avg(values):
+    vals = [v for v in values if v is not None]
+    return round(sum(vals) / len(vals), 2) if vals else None
+
+
+def write_if_changed(path, text):
+    if path.exists() and path.read_text() == text:
+        return False
+    path.write_text(text)
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max-refresh", type=int, default=MAX_REFRESH, help="max stale fundamentals to refresh")
+    ap.add_argument("--skip-fundamentals", action="store_true", help="prices only, reuse the cache as is")
+    args = ap.parse_args()
+    t0 = time.time()
+
+    categories = json.loads(CATEGORIES.read_text())
+    sp500 = {d["ticker"]: d for d in json.loads(SP500.read_text())} if SP500.exists() else {}
+    etf_groups = json.loads(ETFS.read_text()) if ETFS.exists() else {}
+    etf_of = {}
+    for g, tks in etf_groups.items():
+        for tk in tks:
+            etf_of.setdefault(tk.upper(), g)
+    israel = {}
+    if ISRAEL.exists():
+        for g, rows in json.loads(ISRAEL.read_text()).get("groups", {}).items():
+            for r in rows:
+                israel.setdefault(r["ticker"].upper(), dict(r, group=g))
+    theme_tks = list(dict.fromkeys(t.upper() for ts in categories.values() for t in ts))
+    themes_of = {}
+    for name, tks in categories.items():
+        for tk in tks:
+            themes_of.setdefault(tk.upper(), []).append(name)
+    universe = list(dict.fromkeys(theme_tks + list(sp500) + list(etf_of) + list(israel) + [BENCHMARK]))
+    log.info("universe: %d tickers (%d S&P 500, %d theme, %d ETF, %d Israel)", len(universe), len(sp500),
+             len(theme_tks), len(etf_of), len(israel))
+
+    cache = json.loads(FUNDAMENTALS.read_text()) if FUNDAMENTALS.exists() else {}
+
+    # 1) prices
+    frames = download_prices(universe)
+    fx = {}
     try:
-        time.sleep(DELAY)
-        b = fetch(BENCHMARK, with_details=False)
-        benchmark = {"ticker": BENCHMARK, "name": "SPDR S&P 500 ETF", "history_1y": b["history_1y"],
-                     "return_1y": b["return_1y"], "change_1d": b["change_1d"],
-                     "return_1m": b["return_1m"], "return_ytd": b["return_ytd"]}
+        ils = yf.download("ILS=X", period="5d", interval="1d", auto_adjust=True, progress=False)["Close"].dropna()
+        fx["ILS"] = round(float(ils.iloc[-1].iloc[0] if hasattr(ils.iloc[-1], "iloc") else ils.iloc[-1]), 4)
     except Exception as e:  # noqa: BLE001
-        log.warning("benchmark %s failed: %s", BENCHMARK, e)
+        log.warning("USD/ILS rate failed: %s", e)
+    raw_ccy = {tk: (israel.get(tk, {}).get("currency") or cache.get(tk, {}).get("currency") or "USD") for tk in universe}
+    metrics, failed = {}, []
+    for tk in universe:
+        if tk not in frames:
+            failed.append(tk)
+            log.warning("skip %-6s no price data from Yahoo", tk)
+            continue
+        if raw_ccy[tk] in SUBUNITS:  # agorot -> shekels (and similar sub-units)
+            frames[tk] = fix_unit_jumps(tk, frames[tk]) / SUBUNITS[raw_ccy[tk]][1]
+        try:
+            metrics[tk] = price_metrics(tk, frames[tk])
+        except Exception as e:  # noqa: BLE001
+            failed.append(tk)
+            log.warning("skip %-6s %s", tk, e)
+    t_prices = time.time() - t0
+    log.info("prices done in %.0fs: %d ok, %d failed", t_prices, len(metrics), len(failed))
+
+    # 2) fundamentals + news (cached)
+    if not args.skip_fundamentals:
+        refresh_fundamentals(cache, [t for t in universe if t in metrics], set(etf_of), args.max_refresh)
+        refresh_news(cache, [t for t in theme_tks if t in metrics])
+    t_fund = time.time() - t0 - t_prices
+
+    # 3) shared sparkline dates: SPY's last year of trading days, evenly sampled
+    spy = metrics.get(BENCHMARK)
+    ref_dates = list((spy or next(iter(metrics.values())))["_close_1y"].index)
+    step = (len(ref_dates) - 1) / (SPARK_POINTS - 1)
+    spark_dates = [ref_dates[round(i * step)] for i in range(SPARK_POINTS)]
+
+    stocks, details = {}, {}
+    for tk, m in metrics.items():
+        f = cache.get(tk, {})
+        etf = tk in etf_of or f.get("type") == "etf"
+        sp = sp500.get(tk)
+        il = israel.get(tk)
+        ccy = f.get("currency") or raw_ccy[tk]
+        div = 1
+        if ccy in SUBUNITS:
+            ccy, div = SUBUNITS[ccy]
+        c1y = m["_close_1y"]
+        spark = [rpx(v) for v in c1y.reindex(c1y.index.union(spark_dates)).ffill().reindex(spark_dates)]
+        price = m["price"]
+        d = {
+            "ticker": tk, "type": "etf" if etf else "stock",
+            "name": (il and il.get("name")) or f.get("name") or (sp and sp["name"]) or tk,
+            "price": price, "currency": ccy,
+            **{k: m[k] for k in ("change_1d", "return_1m", "return_ytd", "return_1y", "low_52w", "high_52w",
+                                 "last_close_date")},
+            "dividend_yield": f.get("dividend_yield"),
+            "spark": spark,
+        }
+        if etf:
+            d.update({"etf_group": etf_of.get(tk), "category": f.get("category"),
+                      "expense_ratio": f.get("expense_ratio"), "aum": f.get("aum")})
+        else:
+            cap = f.get("market_cap")  # Yahoo gives it in the main unit (ILS for .TA), not agorot
+            ip = f.get("info_price")
+            if cap and ip and price:  # scale the daily-cached market cap with the price move since
+                cap = cap * price / (ip / div)
+            ysec = (il and il.get("sector")) or f.get("sector")
+            d.update({
+                "market_cap": round(cap) if cap else None, "pe": f.get("pe"),
+                "sector": (sp and sp["sector"]) or SECTOR_MAP.get(ysec, ysec),
+                "industry": f.get("industry") or (sp and sp["sub_industry"]),
+            })
+            if sp:
+                d["sp500"] = True
+            if il:
+                d.update({"il": "tase" if il["group"].startswith("Tel Aviv") else "us", "name_he": il.get("name_he"),
+                          "ta_index": il.get("index"), "dual": il.get("dual_listed_with")})
+        if tk in themes_of:
+            d["themes"] = themes_of[tk]
+        stocks[tk] = {k: v for k, v in d.items() if v is not None}
+        details[tk] = {k: v for k, v in {
+            "ticker": tk,
+            "history_1y": series_points(c1y),
+            "history_5y_weekly": series_points(m["_weekly"]),
+            "return_6m": m["return_6m"], "return_5y": m["return_5y"],
+            "exchange": f.get("exchange"), "summary": f.get("summary"), "website": f.get("website"),
+            "employees": f.get("employees"), "forward_pe": f.get("forward_pe"), "beta": f.get("beta"),
+            "sub_industry": sp and sp["sub_industry"], "fund_family": f.get("fund_family"),
+            "holdings": f.get("holdings"),
+            "news": f.get("news") if tk in themes_of else None,
+            "fundamentals_at": f.get("fetched_at"),
+        }.items() if v is not None}
+
+    for d in stocks.values():  # only link a dual listing that is in the data
+        if d.get("dual") and d["dual"] not in stocks:
+            del d["dual"]
 
     themes = {}
     for name, tks in categories.items():
-        members = [stocks[t.upper()] for t in tks if t.upper() in stocks]
+        members = [t.upper() for t in tks if t.upper() in stocks]
         themes[name] = {
-            "count": len(tks),
-            "with_data": len(members),
-            "avg_change_1d": avg(m.get("change_1d") for m in members),
-            "avg_return_1m": avg(m.get("return_1m") for m in members),
-            "avg_return_ytd": avg(m.get("return_ytd") for m in members),
-            "avg_return_1y": avg(m.get("return_1y") for m in members),
-            "index_1y": equal_weight_index(members),
+            "count": len(tks), "with_data": len(members),
+            "avg_change_1d": avg(stocks[t].get("change_1d") for t in members),
+            "avg_return_1m": avg(stocks[t].get("return_1m") for t in members),
+            "avg_return_ytd": avg(stocks[t].get("return_ytd") for t in members),
+            "avg_return_1y": avg(stocks[t].get("return_1y") for t in members),
+            "index_1y": equal_weight_index({t: metrics[t]["_close_1y"] for t in members}),
         }
 
+    benchmark = None
+    if spy:
+        benchmark = {"ticker": BENCHMARK, "name": "SPDR S&P 500 ETF", "history_1y": series_points(spy["_close_1y"]),
+                     **{k: spy[k] for k in ("change_1d", "return_1m", "return_ytd", "return_1y")}}
+
+    updated = iso(now_utc())
     out = {
-        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "updated_at": updated,
         "categories": categories,
+        "etf_groups": etf_groups,
         "themes": themes,
         "benchmark": benchmark,
+        "spark_dates": [d.strftime("%Y-%m-%d") for d in spark_dates],
+        "fx": fx,
         "stocks": stocks,
         "failed": failed,
     }
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
-    log.info("wrote %s (%d stocks, %d failed: %s, %.0f KB)", OUT.relative_to(ROOT), len(stocks), len(failed),
-             ", ".join(failed) or "none", OUT.stat().st_size / 1024)
+    DETAIL_DIR.mkdir(parents=True, exist_ok=True)
+    SUMMARY.write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
+    FUNDAMENTALS.write_text(json.dumps(dict(sorted(cache.items())), separators=(",", ":"), allow_nan=False))
+    changed = 0
+    for tk, d in details.items():
+        d["updated_at"] = updated
+        changed += write_if_changed(DETAIL_DIR / f"{tk}.json", json.dumps(d, separators=(",", ":"), allow_nan=False))
+    keep = {f"{tk}.json" for tk in details}
+    for p in DETAIL_DIR.glob("*.json"):
+        if p.name not in keep:
+            p.unlink()
+    if LEGACY.exists():
+        LEGACY.unlink()
+    log.info("wrote summary.json (%d tickers, %.0f KB), %d detail files (%d changed), fundamentals.json (%.0f KB)",
+             len(stocks), SUMMARY.stat().st_size / 1024, len(details), changed, FUNDAMENTALS.stat().st_size / 1024)
+    log.info("failed (%d): %s", len(failed), ", ".join(failed) or "none")
+    log.info("timing: prices %.0fs, fundamentals/news %.0fs, total %.0fs", t_prices, t_fund, time.time() - t0)
 
 
 if __name__ == "__main__":

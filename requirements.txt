@@ -1,2 +1,4 @@
 yfinance==1.8.0
 pandas
+lxml
+requests
