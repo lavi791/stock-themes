@@ -388,3 +388,108 @@ h4.sub { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; colo
 
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 500; z-index: 60; box-shadow: var(--shadow); animation: rise .18s ease; max-width: calc(100vw - 32px); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Header: random button, short nav labels ---------- */
+.dice-btn { width: auto; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; font-weight: 600; font-size: 13px; }
+.dice-btn span[aria-hidden] { font-size: 16px; line-height: 1; }
+.nav-short { display: none; }
+@media (max-width: 1100px) { .dice-label { display: none; } .dice-btn { width: 36px; padding: 0; justify-content: center; } }
+@media (max-width: 960px) { .nav-long { display: none; } .nav-short { display: inline; } .nav a { padding: 7px 9px; } }
+@media (max-width: 720px) {
+  .nav { overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { flex: 1 0 auto; padding: 7px 8px; }
+}
+
+/* ---------- Chips for sectors / ETF groups / theme picker ---------- */
+.sector-chips, .pick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.pick-chips { margin-bottom: 0; }
+.pick-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: border-color .12s, background .12s, color .12s; }
+.pick-chip:hover { color: var(--text); border-color: var(--border-strong); }
+.pick-chip.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
+.pick-chip .cnt { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pick-chip.on .cnt { color: var(--accent); }
+.pick-chip.risky { border-style: dashed; }
+.pick-chip.risky.on { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.pick-chip.add { border-style: dashed; background: transparent; }
+@media (max-width: 720px) {
+  .sector-chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .sector-chips::-webkit-scrollbar { display: none; }
+}
+
+/* ---------- Home: explore picker + S&P 500 sector heatmap ---------- */
+.picker { margin-bottom: 24px; }
+.picker-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.picker-head h3 { margin: 0; color: var(--text); font-size: 15px; }
+.picker-head h3 .muted { font-weight: 500; font-size: 12.5px; }
+.picker-head a { font-size: 13px; }
+.picker-head a:hover { color: var(--text); }
+#homeExplore:not(:empty) { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.sec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px; }
+@media (max-width: 600px) { .sec-grid { grid-template-columns: 1fr 1fr; gap: 8px; } }
+.sec-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); min-width: 0; transition: border-color .15s, transform .15s; }
+.sec-tile:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.sec-name { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec-val { font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+.sec-n { font-size: 11.5px; color: var(--text-2); }
+
+/* ---------- Explore cards ---------- */
+.ex-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; font-size: 15px; }
+.ex-bar.big { margin: 4px 0 14px; }
+.ex-bar.big h2 { font-size: 20px; }
+.ex-bar a { font-size: 13px; }
+.ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.ex-card { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); cursor: pointer; min-width: 0; transition: border-color .15s, transform .15s; }
+.picker .ex-card { background: var(--bg-elev); box-shadow: none; }
+.ex-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+.ex-card.nodata { cursor: default; }
+.ex-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ex-head .cell-tk span { max-width: 230px; white-space: nowrap; }
+.ex-quote { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ex-px { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.ex-1y { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-spark .spark { width: 100%; height: 40px; display: block; }
+.insight { display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; line-height: 1.5; }
+.insight.compact { font-size: 13px; }
+.ins-does { color: var(--text); }
+.ins-k { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+.ins-line { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: var(--radius-sm); color: var(--text-2); }
+.ins-line b { color: var(--text); font-weight: 600; }
+.ins-line.good { background: var(--up-soft); }
+.ins-line.bad { background: var(--down-soft); }
+.ins-ico { flex: none; line-height: 1.45; }
+.auto-tag { display: inline-block; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; padding: 0 5px; border-radius: 5px; border: 1px solid var(--border-strong); color: var(--muted); vertical-align: 1px; line-height: 15px; }
+.ins-disclaimer { font-size: 12px; color: var(--muted); margin: 12px 0 0; }
+.insight-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 18px; }
+.insight-panel .ins-disclaimer { margin-top: 10px; }
+
+/* ---------- Tables: extra columns, paging, lazy sparklines ---------- */
+.spark-slot { display: block; width: 110px; height: 30px; }
+.sector-cell { color: var(--text-2); max-width: 170px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.etf-tag { font-family: var(--font); font-size: 9.5px; font-weight: 700; letter-spacing: .05em; padding: 0 4px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); vertical-align: 1px; }
+.table-more { display: flex; justify-content: center; padding: 14px 0 0; font-size: 13px; min-height: 1px; }
+.related { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+.related-k { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; margin-right: 4px; }
+.related .pill { font-size: 11.5px; padding: 1px 6px; }
+
+/* ---------- Stock detail additions ---------- */
+.tag-row { margin: 0 0 12px; }
+.chip.sp { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); }
+.chip.muted-chip { color: var(--muted); border-style: dashed; background: transparent; }
+.detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+select.add-theme { appearance: none; -webkit-appearance: none; padding-right: 12px; max-width: 100%; }
+select.add-theme option { background: var(--surface); color: var(--text); }
+.chart-loading { opacity: .45; }
+.holdings { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.holdings li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 54px; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.holdings li:first-child { border-top: 0; }
+.holdings a, .holdings .h-row { display: flex; gap: 10px; min-width: 0; align-items: baseline; }
+.holdings a:hover .h-sym { color: var(--accent); }
+.h-sym { font-family: var(--mono); font-size: 12.5px; flex: none; min-width: 48px; }
+.h-name { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.h-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.h-pct { text-align: right; color: var(--text-2); }
+@media (max-width: 480px) { .holdings li { grid-template-columns: minmax(0, 1fr) 46px; } .h-bar { display: none; } }
+.lb-controls { gap: 10px; }
+@media (max-width: 720px) { .lb-controls { width: 100%; } .lb-controls .seg { width: 100%; } .lb-controls .seg button { flex: 1; } }

@@ -1,0 +1,336 @@
+{
+  "generated_at": "2026-12-06",
+  "disclaimer": "AI-written summaries based on public data. May be incomplete or outdated. Not financial advice.",
+  "stocks": {
+    "ABNB": {
+      "does": "Runs Airbnb, an app where people book stays in homes and apartments listed by hosts, plus experiences.",
+      "good": "Revenue grew about 19% with strong margins (about 23%) and much more cash than debt.",
+      "bad": "Faces regulation of short-term rentals in many cities, and the stock is priced fairly high (P/E around 34)."
+    },
+    "ADDYY": {
+      "does": "German sportswear company adidas, making shoes and apparel like Samba and Superstar sneakers, plus soccer gear.",
+      "good": "Strong global brand with revenue up about 9%, helped by popular retro sneakers, at a P/E around 17.",
+      "bad": "Thin profit margin (about 6%) and fierce competition from Nike, On, HOKA and others."
+    },
+    "ALB": {
+      "does": "Albemarle is one of the world's largest producers of lithium, a key material in electric car batteries.",
+      "good": "Major lithium supplier with revenue up about 19% and a modest forward P/E around 11.",
+      "bad": "Profits swing with volatile lithium prices, and the stock is down about 32% in a year."
+    },
+    "AMC": {
+      "does": "AMC Entertainment is the world's largest movie theater chain, with locations in the US and Europe.",
+      "good": "Largest theater chain, with revenue up about 32% and the stock up about 45% over the year.",
+      "bad": "Still unprofitable with about $7.6 billion of debt, and has diluted shareholders by issuing many new shares."
+    },
+    "AMD": {
+      "does": "AMD designs processors (Ryzen, EPYC) and graphics chips (Radeon, Instinct AI accelerators) for PCs, consoles and data centers.",
+      "good": "Revenue up about 45% as its data-center and AI chips gain share; the stock more than doubled this year.",
+      "bad": "The stock is expensive (P/E around 96), and it competes with Nvidia and Intel."
+    },
+    "AVGO": {
+      "does": "Broadcom designs chips for networking, wireless and custom AI processors, and owns VMware software.",
+      "good": "Very high margins (about 43%) and revenue up strongly as big tech firms buy its custom AI chips.",
+      "bad": "Carries large debt (about $59 billion) from acquisitions, and the stock is down about 18% in a year."
+    },
+    "BKNG": {
+      "does": "Runs online travel sites Booking.com, Priceline, Agoda, Kayak and OpenTable.",
+      "good": "Highly profitable (about 26% margin) with a world-leading hotel booking network, at a P/E around 16.",
+      "bad": "Revenue was flat recently and the stock is down about 27% in a year, with competition from Google and AI travel tools."
+    },
+    "BWXT": {
+      "does": "Makes nuclear reactors and fuel for US Navy submarines and aircraft carriers, plus parts and medical isotopes.",
+      "good": "Near-monopoly supplier of naval nuclear reactors, with steady government contracts and about 10% growth.",
+      "bad": "Valued richly (P/E around 32) with notable debt, and the stock is down about 26% in a year."
+    },
+    "CCJ": {
+      "does": "Canadian company that mines uranium, the fuel for nuclear reactors, and also owns a stake in Westinghouse.",
+      "good": "One of the world's largest uranium producers, well placed if demand for nuclear power keeps rising.",
+      "bad": "The stock is expensive (P/E around 100) yet down about 27% in a year, and uranium prices can swing sharply."
+    },
+    "CCL": {
+      "does": "Carnival is the world's largest cruise company, running Carnival Cruise Line, Princess, Holland America and others.",
+      "good": "Largest cruise fleet, back to profit (about 11% margin) with a modest valuation (P/E around 13).",
+      "bad": "Very heavy debt (about $25 billion) left from the pandemic, and growth is slower (about 4%)."
+    },
+    "CEG": {
+      "does": "The largest US operator of nuclear power plants, selling carbon-free electricity to utilities and big companies.",
+      "good": "Biggest US nuclear fleet, with revenue up about 45% as tech companies seek clean power for data centers.",
+      "bad": "The stock is down about 31% in a year, and power prices and energy regulation can change its profits."
+    },
+    "CMG": {
+      "does": "Runs Chipotle Mexican Grill, a fast-casual chain known for made-to-order burritos and bowls.",
+      "good": "Steady growth of about 10% a year from opening new restaurants, with a strong brand among younger diners.",
+      "bad": "The stock is expensive (P/E around 35), so any slowdown in restaurant traffic could weigh on it."
+    },
+    "CNK": {
+      "does": "Cinemark operates movie theaters across the US and Latin America.",
+      "good": "Revenue up about 24% as moviegoing recovers, and the stock is up about 79% over the year.",
+      "bad": "Very high debt relative to equity, and attendance depends on Hollywood releasing enough hit films."
+    },
+    "COLM": {
+      "does": "Makes outdoor clothing and footwear under Columbia Sportswear, plus brands like Sorel boots and Mountain Hardwear.",
+      "good": "Low debt for a clothing company, and the stock is up about 40% over the past year.",
+      "bad": "Growth is slow (about 2%) and sales depend on cold weather and consumer spending on outdoor gear."
+    },
+    "CROX": {
+      "does": "Makes Crocs foam clogs and sandals and owns the HEYDUDE casual shoe brand.",
+      "good": "Very profitable for a shoe company (about 21% operating margin), and the stock is up about 80% over the year.",
+      "bad": "Depends heavily on one iconic product, and fashion trends can fade; it also carries debt from buying HEYDUDE."
+    },
+    "DAL": {
+      "does": "Delta Air Lines, one of the biggest US airlines, with hubs like Atlanta and a popular SkyMiles loyalty program.",
+      "good": "Seen as one of the best-run US airlines, with revenue up about 21% and strong premium travel demand.",
+      "bad": "Thin margins (about 5%) and heavy debt; fuel costs and recessions can quickly hurt airline profits."
+    },
+    "DECK": {
+      "does": "Footwear company that owns HOKA running shoes and UGG boots, plus Teva sandals.",
+      "good": "Very profitable (about 19% margin), more cash than debt, and a low P/E around 11.",
+      "bad": "Growth has slowed to about 4%, it relies heavily on two brands, and the stock is down about 19% in a year."
+    },
+    "DIS": {
+      "does": "Entertainment giant with Disney, Pixar, Marvel and Star Wars films, theme parks, cruises, ESPN and Disney+ streaming.",
+      "good": "Unmatched collection of characters and franchises that feed parks, merchandise and streaming.",
+      "bad": "Carries large debt (about $48 billion), and traditional TV networks are shrinking as viewers cut the cord."
+    },
+    "DKNG": {
+      "does": "DraftKings runs online sports betting, online casino games and daily fantasy sports apps in legal US states.",
+      "good": "A leading US sports betting brand, with revenue up about 16% as more states legalize.",
+      "bad": "Still unprofitable, faces rising state gambling taxes and regulation, and the stock is down about 48% in a year."
+    },
+    "DKS": {
+      "does": "Dick's Sporting Goods is a large US retailer of sports equipment, apparel and footwear, which also owns Golf Galaxy.",
+      "good": "Biggest US sporting goods chain, with revenue up about 23% in the latest year.",
+      "bad": "Thin margins (about 4%) and higher debt, and the stock is down about 37% in a year."
+    },
+    "ENPH": {
+      "does": "Enphase makes microinverters, batteries and software for home solar systems.",
+      "good": "Leading brand in solar microinverters, with more cash than debt.",
+      "bad": "Revenue fell about 28%, operating margin is near zero, and the stock is down about 30% in a year."
+    },
+    "FSLR": {
+      "does": "First Solar is the largest US maker of solar panels, using its own thin-film technology instead of silicon.",
+      "good": "Very profitable (about 37% margin), little debt, and a low P/E around 9; benefits from US manufacturing.",
+      "bad": "Revenue fell about 23% recently, the stock is down about 42% in a year, and it relies on government energy policy."
+    },
+    "GAP": {
+      "does": "Clothing retailer that owns Old Navy, Gap, Banana Republic and Athleta.",
+      "good": "Cheap valuation (P/E around 6), and Old Navy is a large value brand with broad appeal.",
+      "bad": "Growth is flat (about 2%) in a crowded clothing market, and the stock is down about 17% over the year."
+    },
+    "GIS": {
+      "does": "Packaged food maker behind Cheerios, Pillsbury, Betty Crocker, Häagen-Dazs (US) and Blue Buffalo pet food.",
+      "good": "Owns many familiar pantry brands, and the stock looks cheap on expected earnings (forward P/E around 11).",
+      "bad": "Sales are shrinking slightly (about -3%), recent net profit was negative, and the stock is down about 22% in a year."
+    },
+    "GOOGL": {
+      "does": "Alphabet owns Google Search, YouTube, Android, Chrome, Google Cloud and Gemini AI, plus Waymo self-driving cars.",
+      "good": "Dominant in search and online video, with revenue up about 25% and huge cash (about $265 billion).",
+      "bad": "Faces antitrust cases and the risk that AI chatbots change how people search."
+    },
+    "GOOS": {
+      "does": "Canadian maker of premium winter parkas and outerwear sold under the Canada Goose brand.",
+      "good": "A recognized luxury winter brand that can charge high prices, with its own stores and online sales.",
+      "bad": "A small company with high debt; the stock is down about 42% in a year, and sales are seasonal and tied to luxury demand."
+    },
+    "HLT": {
+      "does": "Global hotel company with brands like Hilton, Hampton, DoubleTree and Waldorf Astoria, and the Hilton Honors program.",
+      "good": "Fee-based model with high margins and steady growth in new hotels opening under its brands.",
+      "bad": "Expensive stock (P/E around 49) and significant debt; hotel demand falls when the economy weakens."
+    },
+    "HSY": {
+      "does": "The biggest US chocolate maker: Hershey's, Reese's and Kit Kat (in the US), plus salty snacks like SkinnyPop.",
+      "good": "Dominant US chocolate brands with healthy profit margins (about 15%).",
+      "bad": "Very exposed to cocoa prices, which can squeeze profits, and sales growth is slow (about 3%)."
+    },
+    "IMAX": {
+      "does": "Provides IMAX giant-screen theater systems and technology, earning money from screens and a share of ticket sales.",
+      "good": "Unique premium brand with revenue up about 64% recently and strong margins (about 28%).",
+      "bad": "A small company whose results depend on how many big blockbuster films are released each year."
+    },
+    "KO": {
+      "does": "The world's largest soft-drink company: Coca-Cola, Sprite, Fanta, plus brands like Dasani, Minute Maid and Costa coffee.",
+      "good": "One of the strongest brands on earth with high margins (about 29%), and the stock is up about 40% this year.",
+      "bad": "After its rise, the stock is priced richly (P/E around 28) for a company growing sales about 7% a year."
+    },
+    "LCID": {
+      "does": "Lucid makes luxury electric cars, including the Lucid Air sedan and the Gravity SUV.",
+      "good": "Its cars are praised for long range and efficiency, and it has backing from Saudi Arabia's investment fund.",
+      "bad": "Losing far more than it earns (about -238% margin), with heavy debt; the stock is down about 80% in a year."
+    },
+    "LEU": {
+      "does": "Centrus supplies enriched uranium fuel for nuclear plants and is building US capacity to enrich advanced HALEU fuel.",
+      "good": "One of the only US companies able to enrich uranium, a strategic role for future advanced reactors.",
+      "bad": "Very volatile: revenue fell about 26% recently and the stock is down about 69% in a year."
+    },
+    "LI": {
+      "does": "Li Auto is a Chinese maker of premium electric and extended-range SUVs and minivans, like the L-series and MEGA.",
+      "good": "Holds a large cash pile, much more than its debt, giving it room to compete.",
+      "bad": "Recently unprofitable amid a fierce EV price war in China, and the stock is down about 36% in a year."
+    },
+    "LION": {
+      "does": "Lionsgate Studios produces and distributes movies and TV shows, with franchises like The Hunger Games, John Wick and Saw.",
+      "good": "Owns a deep film and TV library plus popular franchises, and the stock nearly doubled over the past year.",
+      "bad": "Film results are hit-driven, and Hollywood studios typically carry debt and uneven profits."
+    },
+    "LULU": {
+      "does": "Sells premium athletic and leisure clothing, best known for its yoga pants and leggings, under the lululemon brand.",
+      "good": "Strong brand with good profit margins (about 13%), and the stock trades at a low P/E of around 8.",
+      "bad": "Revenue has turned slightly negative (about -4%), rivals are copying its styles, and the stock is down about 46% in a year."
+    },
+    "MAR": {
+      "does": "The world's largest hotel company, with brands like Marriott, Ritz-Carlton, Sheraton and Westin, mostly franchised or managed.",
+      "good": "Asset-light model earns fees without owning most hotels, giving very high margins (about 35%).",
+      "bad": "The stock is priced richly (P/E around 42) after a roughly 46% gain, and travel demand drops in recessions."
+    },
+    "MCD": {
+      "does": "The world's biggest fast-food chain, serving Big Macs and fries at about 40,000 restaurants, most run by franchisees.",
+      "good": "Franchise model gives very high margins (about 46% operating) and steady income from rent and royalties.",
+      "bad": "Sales growth is nearly flat (about 1%), and it carries large debt; lower-income diners are sensitive to price increases."
+    },
+    "META": {
+      "does": "Meta owns Facebook, Instagram, WhatsApp and Messenger, plus Quest VR headsets and Ray-Ban smart glasses.",
+      "good": "Billions of daily users and a strong ad business, with revenue up about 26% and margins around 31%.",
+      "bad": "Spends heavily on AI and VR projects that may take years to pay off, and faces privacy regulation."
+    },
+    "MSFT": {
+      "does": "Microsoft makes Windows, Office/Microsoft 365, the Azure cloud, Xbox, LinkedIn, and Copilot AI tools.",
+      "good": "Very profitable (about 41% margin) with sticky business software and a fast-growing cloud and AI business.",
+      "bad": "Spending heavily on AI data centers, and investors are watching whether that spending pays off."
+    },
+    "NFLX": {
+      "does": "The largest paid streaming service, with original shows and films like Stranger Things and Squid Game, plus live events.",
+      "good": "Huge global subscriber base with high margins (about 30%) and a P/E now around 17.",
+      "bad": "The stock is down about 42% in a year, and competition for viewers' time is intense (YouTube, Disney+, others)."
+    },
+    "NKE": {
+      "does": "The world's largest sportswear company, selling Nike shoes and apparel, Jordan Brand and Converse.",
+      "good": "One of the most valuable brands in the world, with global reach and big athlete sponsorships.",
+      "bad": "Sales are slipping (about -4%) amid strong competition from newer brands, and the stock is down about 45% in a year."
+    },
+    "NNE": {
+      "does": "NANO Nuclear Energy is developing tiny portable nuclear microreactors (KRONOS, LOKI) and related fuel services. No product sales yet.",
+      "good": "Holds about $600 million in cash with almost no debt, giving it room to fund development.",
+      "bad": "No revenue, unproven technology years from approval, and the stock is down about 76% in a year."
+    },
+    "NTDOY": {
+      "does": "Japanese gaming company that makes the Nintendo Switch consoles and games like Mario, Zelda and Pokémon (co-owned).",
+      "good": "Owns some of the most beloved characters in gaming, and has essentially no debt and a large cash pile.",
+      "bad": "Sales depend heavily on console cycles; revenue fell about 15% recently and the stock is down about 32% in a year."
+    },
+    "NVDA": {
+      "does": "Designs graphics chips (GPUs), including GeForce cards for gamers and the data-center chips that power most AI training.",
+      "good": "Dominates AI chips: revenue roughly doubled in the latest year with very high profit margins (about 63%).",
+      "bad": "Despite strong results the stock is down about 24% over the year, showing how sensitive it is to fears of slowing AI spending."
+    },
+    "OKLO": {
+      "does": "Developing small nuclear power plants called Aurora Powerhouses, plus technology to recycle used nuclear fuel. Not yet selling power.",
+      "good": "Has about $2.5 billion in cash and little debt to fund building its first reactors.",
+      "bad": "No revenue yet, needs regulatory approval for its designs, and the stock is down about 81% in a year."
+    },
+    "ONON": {
+      "does": "Swiss company On making running shoes with its CloudTec sole, plus apparel, partly backed by Roger Federer.",
+      "good": "Fast-growing brand (revenue up about 17%) with more cash than debt.",
+      "bad": "Stock fell about 36% in a year, and premium running shoes face fierce competition and changing trends."
+    },
+    "PEP": {
+      "does": "Sells drinks and snacks: Pepsi, Gatorade and Mountain Dew, plus Frito-Lay chips (Lay's, Doritos) and Quaker oats.",
+      "good": "Snacks and drinks together give it a broad, steady business with many leading brands.",
+      "bad": "Debt is high relative to equity, and shoppers trading down to cheaper store brands pressure snack sales."
+    },
+    "PII": {
+      "does": "Makes powersports vehicles: RZR and Ranger off-road vehicles, snowmobiles, Indian motorcycles and pontoon boats.",
+      "good": "A leading brand in off-road vehicles and snowmobiles, with revenue up about 11% in the latest year.",
+      "bad": "Recently unprofitable with high debt, and these are expensive optional purchases that drop when the economy weakens."
+    },
+    "PLNT": {
+      "does": "Planet Fitness runs and franchises low-cost gyms with memberships starting around $15 a month.",
+      "good": "High margins from a franchise model (about 32% operating) and a large, loyal membership base.",
+      "bad": "Significant debt, and the stock is down about 50% in a year."
+    },
+    "PLTR": {
+      "does": "Palantir builds data analysis and AI software (Gotham, Foundry, AIP) for governments, militaries and companies.",
+      "good": "Revenue nearly doubled recently with high margins (about 50%) and almost no debt.",
+      "bad": "Extremely expensive valuation (P/E around 120), and a large share of business depends on government contracts."
+    },
+    "PTON": {
+      "does": "Peloton sells connected exercise bikes, treadmills and rowers, plus subscription streaming fitness classes.",
+      "good": "Now profitable (about 6% margin) after cost cuts, with a loyal subscriber base.",
+      "bad": "Growth has stalled (about 2%) since the pandemic boom, and it still carries notable debt."
+    },
+    "RBLX": {
+      "does": "Runs Roblox, an online platform where millions of mostly young users play and create games, buying the virtual currency Robux.",
+      "good": "Revenue is still growing about 16% a year, and it holds more cash than debt.",
+      "bad": "It has never been consistently profitable (about -16% profit margin), and the stock is down roughly 38% over the past year."
+    },
+    "RCL": {
+      "does": "Royal Caribbean runs cruise lines including Royal Caribbean International and Celebrity Cruises.",
+      "good": "Strong demand and pricing have pushed profit margins to about 24%, and the stock is up about 30% this year.",
+      "bad": "Carries a lot of debt, and cruising is an optional luxury that suffers in downturns or health scares."
+    },
+    "RIVN": {
+      "does": "Rivian makes electric pickup trucks and SUVs (R1T, R1S, upcoming R2) and electric delivery vans for Amazon.",
+      "good": "Revenue up about 38%, with partnerships including Amazon and Volkswagen and about $5.5 billion in cash.",
+      "bad": "Still losing a lot of money (about -46% margin), and the stock is down about 31% in a year."
+    },
+    "SMR": {
+      "does": "NuScale develops small modular nuclear reactors; its 77-megawatt power module design has US regulatory approval.",
+      "good": "One of the few small reactor designs already approved by the US Nuclear Regulatory Commission.",
+      "bad": "Almost no revenue and no firm plants under construction yet; the stock is down about 83% in a year."
+    },
+    "SONY": {
+      "does": "Japanese giant that makes PlayStation consoles, and also runs Sony Music, Sony Pictures, image sensors and electronics.",
+      "good": "PlayStation is a leading console platform, and music and movies give it many different income streams.",
+      "bad": "Its many businesses are complex to follow, and hit-driven games and films can make profits uneven from year to year."
+    },
+    "SPOT": {
+      "does": "Spotify, the world's most popular music streaming app, also offering podcasts and audiobooks, with free and Premium plans.",
+      "good": "Market leader in music streaming, now solidly profitable with revenue up about 16% and almost no debt.",
+      "bad": "Pays most revenue to record labels, limiting margins, and the stock is priced high (P/E around 38)."
+    },
+    "TJX": {
+      "does": "Runs off-price stores T.J. Maxx, Marshalls and HomeGoods, selling brand-name clothes and home goods at discounts.",
+      "good": "Off-price model works in good and bad economies, and the business keeps growing steadily (about 6%).",
+      "bad": "Valuation is higher than many retailers (P/E around 25), and it relies on finding enough surplus brand-name inventory."
+    },
+    "TSLA": {
+      "does": "Tesla makes electric cars (Model 3, Model Y, Cybertruck), home batteries and solar, and is developing self-driving and robots.",
+      "good": "Best-known EV brand with a strong balance sheet (about $45 billion cash vs. $16 billion debt).",
+      "bad": "Very expensive (P/E around 450) while car sales are flat and margins are thin (about 3%)."
+    },
+    "TSM": {
+      "does": "TSMC, based in Taiwan, is the world's largest contract chipmaker, producing chips for Apple, Nvidia, AMD and others.",
+      "good": "Makes most of the world's most advanced chips, with revenue up about 51% and margins around 51%.",
+      "bad": "Most factories are in Taiwan, which exposes it to geopolitical tension between China and Taiwan."
+    },
+    "TTWO": {
+      "does": "Video game publisher behind Grand Theft Auto and Red Dead Redemption (Rockstar Games), plus NBA 2K and mobile games from Zynga.",
+      "good": "Owns Grand Theft Auto, one of the best-selling entertainment franchises ever, with a huge fan base for each new release.",
+      "bad": "Results swing on a few blockbuster releases; it is currently unprofitable and revenue fell about 16% in the latest year."
+    },
+    "U": {
+      "does": "Makes Unity, a popular software engine developers use to build video games and 3D apps, plus tools to run ads inside mobile games.",
+      "good": "Unity powers a large share of mobile games worldwide, and revenue grew about 32% in the latest year.",
+      "bad": "It is still losing money (about -16% profit margin) and faces strong competition from Epic's Unreal Engine."
+    },
+    "UAA": {
+      "does": "Makes athletic clothing, shoes and gear under the Under Armour brand, known for performance shirts and sports sponsorships.",
+      "good": "A well-known sports brand, and the stock has held up slightly positive (about +5%) over the year.",
+      "bad": "Sales are shrinking (about -7%) and it is currently losing money, against much larger rivals like Nike and Adidas."
+    },
+    "UAL": {
+      "does": "United Airlines, a major US carrier with a large international network and the MileagePlus loyalty program.",
+      "good": "Strong international routes, revenue up about 17%, and a cheap valuation (P/E around 10).",
+      "bad": "Very high debt and thin margins (about 5%), making it vulnerable to fuel prices and economic slowdowns."
+    },
+    "VFC": {
+      "does": "Apparel company that owns outdoor and lifestyle brands such as The North Face, Vans and Timberland.",
+      "good": "The North Face is a well-known winter and outdoor brand with loyal customers worldwide.",
+      "bad": "Carries heavy debt relative to equity, and sales are shrinking (about -4%) with thin profit margins near 4%."
+    },
+    "VST": {
+      "does": "Texas-based power company that generates electricity from natural gas, nuclear, coal and solar, and sells it to homes and businesses.",
+      "good": "Revenue grew about 28%, helped by rising electricity demand, including from data centers.",
+      "bad": "Carries a lot of debt, and the stock is down about 22% over the year."
+    }
+  }
+}
