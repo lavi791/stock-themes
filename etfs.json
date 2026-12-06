@@ -1,0 +1,12 @@
+{
+  "Broad US market": ["SPY", "VOO", "IVV", "VTI", "ITOT", "SCHB", "QQQ", "QQQM", "DIA", "IWM", "RSP", "VUG", "VTV", "IWF", "IWD", "SCHG", "SCHX", "MGK", "SPLG", "IJH", "MDY", "IJR", "VB", "VO", "IWR", "VXF", "SPYG", "SPYV", "MTUM", "QUAL", "USMV", "SPLV"],
+  "International & Emerging": ["VEA", "VXUS", "EFA", "IEFA", "VEU", "ACWI", "VT", "VWO", "IEMG", "EEM", "SCHF", "SCHE", "EWJ", "EWZ", "EWY", "EWT", "EWG", "EWU", "EWC", "EWA", "INDA", "FXI", "MCHI", "KWEB", "EWW", "VGK", "EZU", "IXUS"],
+  "Sectors": ["XLK", "XLF", "XLV", "XLE", "XLI", "XLY", "XLP", "XLU", "XLB", "XLRE", "XLC", "VGT", "VHT", "VFH", "VDE", "VIS", "VCR", "VDC", "VPU", "VAW", "SMH", "SOXX", "IGV", "KRE", "KBE", "XBI", "IBB", "IHI", "ITA", "XAR", "XHB", "ITB", "XRT", "OIH", "XOP", "IYT", "FDN"],
+  "Themes": ["ARKK", "ARKG", "ARKW", "ARKQ", "ICLN", "TAN", "QCLN", "PBW", "LIT", "DRIV", "URA", "URNM", "NLR", "BOTZ", "ROBO", "AIQ", "IRBO", "ESPO", "HERO", "GAMR", "JETS", "BETZ", "PAVE", "CIBR", "HACK", "BUG", "SKYY", "CLOU", "WCLD", "FINX", "IPAY", "UFO", "ARKX", "BLOK", "MOO", "PBJ", "AWAY", "SOCL", "PEJ", "IBUY", "MJ", "COPX", "REMX", "GRID"],
+  "Dividend & Income": ["SCHD", "VYM", "DVY", "HDV", "SDY", "VIG", "DGRO", "NOBL", "SPYD", "SPHD", "JEPI", "JEPQ", "QYLD", "XYLD", "DIVO", "FDVV", "IDV", "VYMI", "PFF", "PGX"],
+  "Bonds": ["BND", "AGG", "BNDX", "TLT", "IEF", "SHY", "IEI", "VGLT", "VGIT", "VGSH", "GOVT", "LQD", "VCIT", "VCSH", "IGSB", "HYG", "JNK", "USHY", "TIP", "SCHP", "VTIP", "BIL", "SGOV", "SHV", "USFR", "MUB", "VTEB", "EMB", "MINT", "JPST", "BSV", "BIV", "BLV", "MBB", "FLOT", "TLH"],
+  "Commodities & Gold": ["GLD", "IAU", "GLDM", "SGOL", "SLV", "SIVR", "PPLT", "PALL", "USO", "BNO", "UNG", "DBC", "PDBC", "GSG", "DBA", "CPER", "GDX", "GDXJ", "SIL", "SILJ"],
+  "Crypto": ["IBIT", "FBTC", "GBTC", "ARKB", "BITB", "BITO", "ETHA", "FETH", "ETHE"],
+  "Real estate": ["VNQ", "SCHH", "IYR", "USRT", "REET", "VNQI", "REM", "MORT", "INDS", "SRVR"],
+  "Leveraged & Inverse (risky)": ["TQQQ", "SQQQ", "SOXL", "SOXS", "SPXL", "SPXS", "UPRO", "SPXU", "SSO", "SDS", "SH", "PSQ", "QLD", "TNA", "TZA", "TECL", "FAS", "LABU", "UVXY", "NVDL", "TSLL", "TMF", "TBT", "BITX"]
+}
