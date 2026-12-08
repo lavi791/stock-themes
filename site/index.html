@@ -11,6 +11,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/extras.css">
+  <link rel="stylesheet" href="css/alerts-news.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stock Themes">
   <script>
     // Apply a saved light/dark choice before first paint.
     try { var t = localStorage.getItem('st.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -32,8 +42,20 @@
         <a href="#/israel" data-nav="israel">Israel <span aria-hidden="true">🇮🇱</span></a>
         <a href="#/screener" data-nav="screener"><span class="nav-long">Screener</span><span class="nav-short">Screen</span></a>
         <a href="#/leaderboard" data-nav="leaderboard"><span class="nav-long">Leaderboard</span><span class="nav-short">Ranks</span></a>
-        <a href="#/watchlist" data-nav="watchlist">Watchlist <span class="nav-count" id="watchCount" hidden></span></a>
-        <a href="#/edit" data-nav="edit">My themes</a>
+        <a href="#/upload" data-nav="upload"><span aria-hidden="true">📷</span> Chart AI</a>
+        <a href="#/news" data-nav="news"><span aria-hidden="true">📰</span> News</a>
+        <div class="nav-menu">
+          <button type="button" class="nav-menu-btn" id="myStuffBtn" aria-haspopup="true" aria-expanded="false" aria-controls="myStuffMenu"><span class="nav-long">My stuff</span><span class="nav-short">Mine</span> <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="nav-menu-list" id="myStuffMenu" role="menu" hidden>
+            <a href="#/portfolio" data-nav="portfolio" role="menuitem"><span aria-hidden="true">💼</span> My portfolio</a>
+            <a href="#/practice" data-nav="practice" role="menuitem"><span aria-hidden="true">🎮</span> Practice account</a>
+            <a href="#/watchlist" data-nav="watchlist" role="menuitem"><span aria-hidden="true">⭐</span> Watchlist <span class="nav-count" id="watchCount" hidden></span></a>
+            <a href="#/alerts" data-nav="alerts" role="menuitem"><span aria-hidden="true">🔔</span> Alerts</a>
+            <a href="#/calendar" data-nav="calendar" role="menuitem"><span aria-hidden="true">📅</span> Calendar</a>
+            <a href="#/edit" data-nav="edit" role="menuitem"><span aria-hidden="true">🗂️</span> My themes</a>
+          </div>
+        </div>
+        <a href="#/learn" data-nav="learn"><span aria-hidden="true">🎓</span> Learn</a>
       </nav>
       <button class="icon-btn search-btn" id="searchBtn" type="button" aria-label="Search stocks, ETFs and themes" title="Search (/ or Ctrl+K)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="search-label">Search</span><kbd class="search-kbd">/</kbd></button>
       <button class="icon-btn dice-btn" id="randomBtn" type="button" aria-label="Open a random stock" title="Random stock (respects the sector or ETF group you picked)"><span aria-hidden="true">🎲</span><span class="dice-label">Random</span></button>
@@ -59,5 +81,15 @@
 
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="app.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/portfolio.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/calendar.js"></script>
+  <script src="js/alerts.js"></script>
+  <script src="js/news.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW registration failed', e); }); });
+  </script>
 </body>
 </html>

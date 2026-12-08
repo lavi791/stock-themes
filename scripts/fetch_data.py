@@ -287,6 +287,60 @@ def price_metrics(tk, df):
     }
 
 
+# ---------------------------------------------------------------- calendar (earnings / dividend dates)
+def _ts_date(v, tz="UTC"):
+    """Unix seconds (or a date) -> 'YYYY-MM-DD' in the given time zone, None if missing."""
+    if v is None:
+        return None
+    try:
+        if hasattr(v, "strftime"):
+            return v.strftime("%Y-%m-%d")
+        ts = num(v)
+        if not ts or ts <= 0:
+            return None
+        return pd.Timestamp(ts, unit="s", tz="UTC").tz_convert(tz).strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def calendar_dates(t, info, etf):
+    """Next earnings date and the latest ex-dividend / dividend pay dates, from the .info call we already make.
+    Only for stocks without a future earnings date in .info: one extra Ticker.calendar request. Runs only inside
+    the cached fundamentals refresh, so the hourly price run doesn't get slower. Past dates are dropped later,
+    when summary.json is written."""
+    tz = info.get("exchangeTimezoneName") or "America/New_York"
+    today = now_utc().strftime("%Y-%m-%d")
+    out = {"calendar_at": iso(now_utc())}
+    # earningsTimestamp is often the last report; earningsTimestampStart/End the next (maybe estimated) window.
+    cands = []
+    for key in ("earningsTimestamp", "earningsTimestampStart", "earningsTimestampEnd"):
+        dt = _ts_date(info.get(key), tz)
+        if dt and dt >= today:
+            cands.append((dt, key))
+    ex_div, pay = _ts_date(info.get("exDividendDate")), _ts_date(info.get("dividendDate"))
+    if not etf and not cands:
+        try:
+            cal = t.calendar or {}
+            for dt in cal.get("Earnings Date") or []:
+                dt = _ts_date(dt)
+                if dt and dt >= today:
+                    cands.append((dt, "calendar"))
+            ex_div = ex_div or _ts_date(cal.get("Ex-Dividend Date"))
+            pay = pay or _ts_date(cal.get("Dividend Date"))
+        except Exception:  # noqa: BLE001
+            pass
+    if cands:
+        dt, key = min(cands)
+        out["earnings_date"] = dt
+        if key != "earningsTimestamp" and info.get("isEarningsDateEstimate"):
+            out["earnings_est"] = True
+    if ex_div:
+        out["ex_div_date"] = ex_div
+    if pay:
+        out["div_pay_date"] = pay
+    return out
+
+
 # ---------------------------------------------------------------- fundamentals
 def fetch_info(tk, is_etf):
     t = yf.Ticker(tk)
@@ -310,6 +364,7 @@ def fetch_info(tk, is_etf):
         "dividend_yield": rnd(dy, 3),
         "summary": trim(info.get("longBusinessSummary")),
         "website": info.get("website"),
+        **calendar_dates(t, info, etf),
     }
     if etf:
         er = num(info.get("netExpenseRatio"))
@@ -484,6 +539,7 @@ def main():
     spark_dates = [ref_dates[round(i * step)] for i in range(SPARK_POINTS)]
 
     stocks, details = {}, {}
+    today = now_utc().strftime("%Y-%m-%d")
     for tk, m in metrics.items():
         f = cache.get(tk, {})
         etf = tk in etf_of or f.get("type") == "etf"
@@ -503,6 +559,9 @@ def main():
             **{k: m[k] for k in ("change_1d", "return_1m", "return_ytd", "return_1y", "low_52w", "high_52w",
                                  "last_close_date", "sma50", "sma200")},
             "dividend_yield": f.get("dividend_yield"),
+            # calendar (cached with the fundamentals): only dates from today on
+            **{k: f[k] for k in ("earnings_date", "ex_div_date", "div_pay_date") if (f.get(k) or "") >= today},
+            "earnings_est": True if f.get("earnings_est") and (f.get("earnings_date") or "") >= today else None,
             "spark": spark,
         }
         if etf:

@@ -23,6 +23,17 @@ site/data/summary.json     every ticker's table fields + a 60-point 1Y sparkline
 site/data/stocks/<T>.json  per-ticker detail: 1Y daily + 5Y weekly closes, description, news, ETF holdings (lazy)
 site/data/fundamentals.json  cache of the slow per-ticker Yahoo .info calls (and news), reused between runs
 site/data/insights.json    loaded lazily by the explore cards and the stock detail
+site/js/extras.js          shared helpers for the pages below: "My stuff" menu, ticker picker, SVG charts, PWA bits
+site/js/portfolio.js       My portfolio (#/portfolio)
+site/js/practice.js        Practice account (#/practice)
+site/js/lessons.js         Learn: 10 beginner lessons + quizzes (#/learn)
+site/js/calendar.js        Earnings / ex-dividend calendar (#/calendar)
+site/css/extras.css        styles for those pages
+worker-alerts/             Cloudflare Worker stock-themes-alerts: price alerts + daily summary via ntfy, AI news tags
+site/js/alerts.js          Alerts (#/alerts) + the "🔔 Set alert" button on stock pages
+site/js/news.js            News (#/news) with AI good/bad/neutral tags (also tags the stock detail's news list)
+site/css/alerts-news.css   styles for those two pages
+site/manifest.webmanifest, site/sw.js, site/icons/   installable app (PWA) + offline support
 screenshots/               screenshots from the Playwright check
 ```
 
@@ -60,6 +71,13 @@ the tickers people asked for on the site:
   shekels. summary.json also stores the USD/ILS rate (`fx.ILS`, from `ILS=X`), so mixed lists (watchlist,
   explore) sort and filter by market cap in dollars. Returns are in each stock's own currency. Forward P/E is
   dropped when Yahoo's quote and report currencies differ, because Yahoo mixes them there.
+- **Calendar dates** (earnings and dividends) are read from the same `.info` call as the fundamentals
+  (`earningsTimestamp`/`earningsTimestampStart`/`End`, `isEarningsDateEstimate`, `exDividendDate`, `dividendDate`,
+  converted to dates in the exchange's time zone), so they refresh with the fundamentals, about once a day per
+  ticker, and the hourly price run isn't slower. Only for a stock with no future earnings date in `.info` does it
+  make one extra `Ticker.calendar` request. summary.json gets `earnings_date` (+ `earnings_est: true` when Yahoo
+  marks it as an estimate), `ex_div_date` and `div_pay_date`, each only when it is today or later; missing values
+  are simply left out.
 - A full run with an empty cache takes about 15 minutes; a normal hourly run with a warm cache takes about 3–4
   minutes (most of it the 100 fundamentals refreshes and the news).
 
@@ -85,7 +103,7 @@ python3 -m http.server 8000
 Then open http://localhost:8000. (Opening `index.html` directly from disk won't work, because the page
 loads `data/summary.json` with `fetch`.) Routes are hash-based: `#/theme/Gaming`, `#/explore?theme=Food`,
 `#/all?sector=Health%20Care`, `#/etfs?cat=Bonds`, `#/israel?tab=us`, `#/stock/NKE`, `#/leaderboard`, `#/watchlist`, `#/edit`,
-`#/screener?type=stock&peMax=15&divMin=3`, `#/added`.
+`#/screener?type=stock&peMax=15&divMin=3`, `#/added`, `#/upload`.
 
 ## Pages
 
@@ -147,11 +165,57 @@ the selected tab, index and sector. The detail view has
   watch, a one-line summary). Results are cached per ticker + range + close date in sessionStorage. The
   "Averages & levels" toggle draws the 50/200-day averages (10/40-week on 5Y) and the support/resistance lines on the
   chart. The 200-day line only starts about 200 trading days into the one-year history.
+- **📷 Chart AI** (`#/upload`, in the nav; also linked from the stock detail's AI section as "Have a chart from
+  somewhere else? Upload it", which pre-fills the note with the ticker): upload a screenshot or photo of any price
+  chart (drop zone, file picker with `accept="image/*"` so phones offer the camera/gallery, or Ctrl+V paste). The
+  browser shrinks it with a canvas (max 1280px on the long side, JPEG quality 0.85, lower if still too big) and shows
+  a preview; an optional note ("What is this chart? e.g. TSLA, daily") goes along. The Worker's vision model
+  returns a verdict badge (🟢 Bullish / 🔴 Bearish / ⚪ Neutral / unclear, with low/medium/high confidence), a
+  one-line summary, an honest "Should I buy or sell?" answer ("Technically this chart looks bullish… a trader might
+  wait for a close above X", plus a line that a chart alone doesn't make a good investment and this isn't personal
+  advice), cards for what it shows, trend, patterns (with confidence), key levels and momentum/volume (only when
+  visible), and "What would change the picture". Non-chart images get a friendly "this doesn't look like a price
+  chart". "Ask the Value Coach about this" opens the chat with the analysis as its context. The last 5 reads (text plus
+  a 160px thumbnail, never the full image) are kept in localStorage (`st.chartAi.history.v1`).
 - **🎩 The Value Coach** (floating button on every page): a chat persona, an AI inspired by Warren Buffett's
   investing ideas (it says it is an AI, not him, and not financial advice). It uses the open stock or theme as
   context ("Talking about: NKE"), has starter questions, streams its answers, renders Markdown safely (HTML is
   escaped first), keeps the conversation in sessionStorage (`st.coach.v1`, clear button in the header) and shows
   friendly messages for rate limits and offline. Full screen on phones.
+- **Navigation**: Portfolio, Practice, Watchlist, Calendar and My themes live in the **My stuff** menu (a dropdown on
+  desktop, a bottom sheet on phones); **🎓 Learn** has its own tab. Below 1600px the header uses short labels, and
+  between 721 and 1180px the nav gets its own scrollable row, like on phones.
+- **💼 My portfolio** (`#/portfolio`): add holdings (ticker with autocomplete over every ticker on the site, shares,
+  average buy price, buy date; the currency is detected, `.TA` means ₪). The table shows price, value, cost, profit/loss
+  in money and %, today's change and weight; totals in dollars or shekels (toggle, using `fx.ILS` at today's rate, so
+  profit ignores past currency moves). An allocation donut (by holding or by sector / ETF group) and a "your holdings vs
+  the S&P 500" chart: every purchase is compared with putting the same money into SPY on the same day (daily closes
+  when every buy date is within a year, weekly from the 5-year file otherwise; dividends not included). Edit, delete,
+  **Export** a JSON backup and **Import** it again (replace or merge). Saved only in this browser (`st.portfolio.v1`).
+  The stock detail has "💼 Add to my portfolio" (opens the form with the ticker filled in).
+- **🎮 Practice account** (`#/practice`): paper trading with $10,000 of fake cash at the latest site price (as of the
+  last hourly update; ₪ stocks converted to dollars), buy by dollar amount or shares, fractional shares, sell part or
+  all, holdings with profit/loss, transaction history, and the account's return vs SPY since the start (SPY's price
+  when the account started vs now). Eight achievements (first trade, ETF, Tel Aviv stock, 5 positions, a profitable
+  sale, 10 trades, beat the S&P, up 5%). Reset starts over. Separate from the real portfolio (`st.practice.v1`).
+  The stock detail has "🎮 Buy in practice".
+- **🎓 Learn** (`#/learn`, `#/learn/pe`…): ten short beginner lessons (what a stock is, stock vs ETF, price & market
+  cap, P/E, dividends, risk & diversification, reading a chart, value investing, fees, beginner mistakes), each with a
+  live example computed from summary.json, a 3-question quiz with instant feedback, a checkmark when done
+  (`st.lessons.v1`) and "🎩 Ask the Value Coach about this", which opens the chat with the lesson as its topic and a
+  question ready to send (the Worker gets no stock context for lessons, so the topic is in the question itself).
+- **📅 Calendar** (`#/calendar`): upcoming earnings and ex-dividend dates for the next 30 or 60 days, grouped by week
+  and day, filterable by "My stocks" (watchlist + portfolio + practice holdings), "My themes" or "All", and by event
+  type. Estimated earnings dates are marked "est.". The stock detail shows "Next earnings: …" and the next ex-dividend
+  date.
+- **📱 Install as an app**: `manifest.webmanifest` (relative `start_url`/`scope` `./`, so it works under
+  `/stock-themes/` on GitHub Pages and on localhost), icons in `site/icons/` (192, 512, maskable 512, Apple 180;
+  drawn with PIL), iOS meta tags. An "Install app" button appears (footer and My stuff menu) when the browser offers
+  it; on iPhone it explains Share → Add to Home Screen. `sw.js`: the app shell is served from the cache first and
+  refreshed in the background; `data/*.json` is network-first with a cache fallback, so the site opens offline with
+  the last data and an "offline, showing data from …" banner; the Worker API (`*.workers.dev`, any POST) is never
+  cached. **Bump `VERSION` in `sw.js` when you change front-end files**: the new worker activates right away and the
+  page shows a "New version – Refresh" toast.
 
 ## Add or change themes
 
@@ -194,6 +258,7 @@ The site's base URL is the `AI_BASE` constant at the top of the AI section in `s
 | Endpoint | What it does |
 | --- | --- |
 | `POST /analyze-chart` | `{ticker, name, range, currency, from, to, stats, closes}` → `{sections: [{title, body}], summary, markdown, model}` |
+| `POST /analyze-image` | `{image: "data:image/jpeg;base64,...", note}` (JPEG/PNG/WebP, ≤1.5M base64 chars) → `{is_chart, message}` or `{is_chart: true, analysis: {asset, timeframe, chart_type, price: {first, last, low, high}, what_it_shows, trend_direction, trend, patterns: [{name, confidence, detail}], support, resistance, key_levels, momentum_volume, signal, confidence, trader_view, what_would_change_it, one_line}, buy_or_sell: {answer, caveat}, model, neurons}` |
 | `POST /chat` | `{messages: [{role, content}], context, stream}` → Server-Sent Events (`data: {"t": "..."}` … `data: {"done": true}`), or JSON `{reply}` with `stream: false` |
 | `POST /request-ticker` | `{ticker}` → validates (`^[A-Z]{1,5}(-[A-Z]{1,2})?$` or `^[A-Z0-9]{1,8}\.TA$`, 12 chars max) and stores it in KV |
 | `GET /requested-tickers` | the requested list, public JSON (read by `fetch_data.py`) |
@@ -206,6 +271,16 @@ $0.30/M output tokens, i.e. about 9 neurons per 1,000 input and 27 per 1,000 out
 about 9–16 neurons, a chat answer about 10–25 (Llama 3.3 70B would be ~35–140). If Gemma errors, the Worker retries
 once with `@cf/meta/llama-4-scout-17b-16e-instruct`.
 
+**Chart images** (`/analyze-image`) use the same Gemma 4 model, which is multimodal. On generated test charts with
+known answers (uptrend 50→120, candlestick downtrend 200→90 with volume, sideways 94–107, a chart with no axis labels,
+a landscape drawing and a plain blue square) it got every trend and verdict right, read first/last prices and ranges
+from the axis within a few percent, said "can't read" for the unlabeled axis, and rejected both non-charts. It costs
+about 18–22 neurons per chart (≈1,100 input tokens, the image is ≈280 of them) and ~10–14 for a non-chart, in
+4–10 s. Llama 4 Scout was as accurate but used ~80 neurons and ~18 s; Llama 3.2 11B Vision (license accepted on the
+account) ignored the JSON format and called the landscape a chart. The model answers in JSON, which the Worker
+validates and normalizes (numbers only where readable, signal forced to Bullish / Bearish / Neutral / unclear).
+Images are checked by MIME type and magic bytes, used for the one AI call and never stored or logged.
+
 **Limits** (the Workers AI free allowance is 10,000 neurons a day):
 
 - CORS and an Origin check: POSTs are answered only for `https://lavi791.github.io` (the `ALLOWED_ORIGINS` var)
@@ -217,10 +292,13 @@ once with `@cf/meta/llama-4-scout-17b-16e-instruct`.
 - Counters live in one Durable Object (`UsageCounter`, SQLite, free plan) so they are exact; KV only holds the
   requested-ticker list (KV reads can be a minute stale and the free plan allows 1,000 KV writes a day). IPs are
   stored only as hashes.
+- Chart images: at most 10 per IP per hour (`IMAGE_PER_IP_HOUR`), and each one counts as 2 AI calls
+  (`IMAGE_WEIGHT`) in the per-IP hourly/daily and global daily call caps, charged an estimated 35 neurons up front.
+  Bodies over 1.6 MB or data URLs over 1.5M characters get 413; anything but a real JPEG/PNG/WebP gets 415.
 - Input caps: 24 KB body, chat messages 1,500 characters, the last 10 messages (9,000 characters) of history,
   700 output tokens for chat and 800 for chart analysis. Requested tickers: 300 max, 10 new ones per IP per hour.
 - Limits can be changed without editing code: `wrangler deploy --var AI_PER_IP_HOUR:60` (also `AI_PER_IP_DAY`,
-  `DAILY_NEURONS`, `DAILY_CALLS`).
+  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`).
 
 **Redeploy** (wrangler 4):
 
@@ -235,3 +313,81 @@ wrangler kv key delete --remote --namespace-id 707c6848b5f146b1a0aa68815d1db22d 
 Set up from scratch on another account: `wrangler kv namespace create stock-themes-ai`, put its id and your
 `account_id` in `worker/wrangler.toml`, `wrangler deploy`, then update `AI_BASE` in `site/app.js`,
 `REQUESTED_TICKERS_URL` in `scripts/fetch_data.py` and `ALLOWED_ORIGINS` if the site moves.
+
+## Phone alerts, daily summary and AI news tags (second Worker)
+
+`worker-alerts/` is a separate Cloudflare Worker, `stock-themes-alerts`, live at
+**https://stock-themes-alerts.barberpro-nj.workers.dev** (the `API` constant in `site/js/alerts.js`). Like the AI
+Worker it never calls Yahoo (Yahoo blocks Cloudflare IPs): it reads the published
+`https://lavi791.github.io/stock-themes/data/summary.json`. Notifications go through [ntfy](https://ntfy.sh): the
+Worker POSTs to `https://ntfy.sh/<topic>` with `Title`, `Tags`, `Priority` and `Click` (a link to the stock page),
+and the free ntfy phone app, subscribed to the same topic, shows them.
+
+**On the phone:** install ntfy (Android / iPhone / F-Droid), tap ＋, enter the private topic name (server
+`ntfy.sh`), then press **Test notification** on the site's 🔔 Alerts page (in the "My stuff" menu).
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /alerts` · `POST /alerts` · `DELETE /alerts/:id` · `POST /alerts/:id/rearm` | price alerts: `{ticker, condition: above\|below\|change_pct_up\|change_pct_down, value, note, repeat}`, max 100 |
+| `GET /following` · `POST /following` | `{watchlist, portfolio, themes}` used by the daily summary |
+| `GET /settings` · `POST /settings` | `{summary_enabled, summary_time}` (UTC, 06:00–21:45 in 15-minute steps, default 21:15) |
+| `POST /test` · `POST /test-summary` | send a test notification / today's summary now |
+| `POST /news-tag` | `{items: [{id, ticker, title, publisher, name?}]}` (max 15) → `[{id, tag: good\|bad\|neutral, why}]` |
+| `GET /health` | crons, limits, today's AI use, last check |
+
+**Crons** (UTC):
+
+- `*/15 6-21 * * 1-5`: price alerts. Fetches summary.json and acts only if its `updated_at` changed since the
+  last check (or a new alert hasn't been checked yet). Alert levels are in the stock's own currency (₪ for
+  `.TA`, $ for US). A fired alert is marked `triggered` with the time and doesn't fire again; with **repeat** it
+  re-arms once the price goes back across the level. If ntfy refuses the message the alert stays active and is
+  retried on the next run. This cron also sends the daily summary when you picked a custom time.
+- `15 21 * * 1-5`: the daily summary, after the US close: SPY, each theme's average move, your watchlist and
+  portfolio's best and worst, the 3 biggest S&P movers, the TA-35 average and one AI sentence ("Today in one
+  line", Gemma 4, told to use only the given numbers and give no advice). One ntfy message, under 1,000
+  characters, sent once per day.
+
+**Following list:** the site posts your watchlist (`st.watchlist.v1`), portfolio tickers (`st.portfolio.v1`) and
+theme names, debounced, on load and whenever they change, but only from a browser that has opened the Alerts
+page (so other visitors to the public site never overwrite it).
+
+**News tags:** headlines are batched (up to 15 per AI call) and judged from the headline only (neutral when
+unclear, no advice). Each result is cached in KV for 7 days by a hash of ticker + headline, so a headline is
+analyzed once; the browser also caches tags in localStorage (`st.newsTags.v1`). Measured cost: about 19 neurons
+for a call with 15 new headlines (~1.3 per headline); the summary's AI line is about 4.
+
+**Limits:** CORS and an Origin check: writes (POST/DELETE) only from `https://lavi791.github.io`,
+`http://localhost:8000` and `http://127.0.0.1:8000` (the `ALLOWED_ORIGINS` var), anything else gets 403. Per IP:
+a burst limit of 30 requests a minute (Rate Limiting binding), 120 writes an hour, 6 test notifications an hour
+(30 a day in total), 4 test summaries an hour (12 a day), 40 news-tag AI calls an hour and 200 a day. Global: this
+Worker stops AI calls at 2,000 neurons a day (`DAILY_NEURONS` var; the 10,000 free neurons are shared with
+stock-themes-ai). Alerts, the following list, settings and all counters live in one SQLite Durable Object
+(`AlertsHub`), which is read-after-write consistent; settings and the following list are mirrored to KV, which
+also holds the news-tag cache.
+
+**ntfy rate limits:** ntfy.sh limits anonymous publishing per IP, and Cloudflare Workers share outgoing IPs, so
+ntfy sometimes answers 429 ("daily message quota reached"). The Worker retries (5 times for buttons, 10 in crons).
+For reliable delivery, create a free ntfy.sh account, make an access token and run
+`wrangler secret put NTFY_TOKEN`: the quota then counts against your account instead of the shared IP.
+
+**Change the ntfy topic** (e.g. if it leaked): pick a new long random name, then
+
+```
+cd worker-alerts
+wrangler secret put NTFY_TOPIC        # paste the new topic; it is never stored in the repo or the site
+```
+
+and subscribe to the new topic in the ntfy app (unsubscribe from the old one).
+
+**Redeploy / maintain:**
+
+```
+cd worker-alerts
+wrangler deploy                      # Worker, KV, Durable Object, AI binding, the two crons
+wrangler tail                        # live logs (each cron run logs what it did)
+```
+
+For testing, a `POST /__cron?job=alerts|summary|cron|reset` route runs the cron code by hand (`force=1` ignores
+the unchanged-data shortcut; `job=reset&all=1` wipes alerts, following and settings). It only exists while the
+`ADMIN_KEY` secret is set and needs the header `X-Admin-Key`: `wrangler secret put ADMIN_KEY`, test, then
+`wrangler secret delete ADMIN_KEY`. It is deleted now. `worker-alerts/.wrangler/` is git-ignored.

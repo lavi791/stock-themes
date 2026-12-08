@@ -247,6 +247,7 @@
     const on = !isStarred(tk);
     watch = on ? [...watch, tk] : watch.filter((t) => t !== tk);
     store.set(K_WATCH, watch);
+    window.dispatchEvent(new CustomEvent('st:watchlist', { detail: watch.slice() })); // js/alerts.js syncs the daily summary
     document.querySelectorAll(`[data-star="${CSS.escape(tk)}"]`).forEach((b) => {
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
@@ -1298,7 +1299,8 @@
           <label class="toggle sm" title="Draw the 50- and 200-day moving averages and the support/resistance levels the AI uses"><input type="checkbox" id="ovChk"${overlayOn ? ' checked' : ''}><span class="knob"></span>Averages &amp; levels</label>
           <span class="ov-legend" id="ovLegend"${overlayOn ? '' : ' hidden'}><span><i class="sw sma50"></i>50-day</span><span><i class="sw sma200"></i>200-day</span><span><i class="sw sup"></i>support</span><span><i class="sw res"></i>resistance</span></span>
         </div>
-        <div id="aiChartOut" aria-live="polite"></div>`}
+        <div id="aiChartOut" aria-live="polite"></div>
+        <a class="ai-upload-link" href="#/upload?note=${encodeURIComponent(tk)}">📷 Have a chart from somewhere else? <u>Upload it</u></a>`}
         <div class="grid-stats">${statsHtml}</div>
         ${d.summary ? `<h4 class="sub">About</h4><p class="about">${esc(d.summary)}</p>` : ''}
         ${d.website ? `<a class="muted" href="${esc(d.website)}" target="_blank" rel="noopener noreferrer" style="font-size:13px">${esc(d.website.replace(/^https?:\/\/(www\.)?/, ''))} ↗</a>` : ''}
@@ -1307,6 +1309,7 @@
         ${newsHtml}
       </div></div></div>`;
     bindModal(tk);
+    stockHooks.forEach((fn) => { try { fn(tk, $modal, det); } catch (e) { console.error(e); } });
     const bd = $modal.querySelector('[data-backdrop]');
     if (scroll) bd.scrollTop = scroll;
 
@@ -2148,6 +2151,232 @@
     </div>`;
   }
 
+  // ---------- 📷 Chart AI: upload a picture of any chart (#/upload) ----------
+  // The image is shrunk in the browser (canvas, ≤1280px, JPEG 0.85), sent once to /analyze-image and never stored.
+  // History keeps only the text of the last 5 reads plus a tiny thumbnail, in localStorage.
+  const K_UPLOAD_HIST = 'st.chartAi.history.v1';
+  const UPLOAD_MAX_SIDE = 1280;
+  const UPLOAD_MAX_CHARS = 1400000; // the Worker rejects data URLs over 1.5M characters
+  const up = { img: null, thumb: null, info: '', note: '', busy: false, result: null, error: null, ctrl: null };
+  const VERDICT = {
+    Bullish: { cls: 'bull', icon: '🟢', label: 'Bullish' },
+    Bearish: { cls: 'bear', icon: '🔴', label: 'Bearish' },
+    'Neutral / unclear': { cls: 'neutral', icon: '⚪', label: 'Neutral / unclear' },
+  };
+  const uploadHistory = () => { const v = store.get(K_UPLOAD_HIST, []); return Array.isArray(v) ? v.filter((h) => h && typeof h === 'object' && h.id) : []; };
+  function saveUploadHistory(list) {
+    list = list.slice(0, 5);
+    if (store.set(K_UPLOAD_HIST, list)) return;
+    store.set(K_UPLOAD_HIST, list.map((h) => Object.assign({}, h, { thumb: null }))); // storage full: drop the thumbnails
+  }
+
+  function loadImageEl(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  function drawScaled(img, maxSide, quality) {
+    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+    const k = Math.min(1, maxSide / Math.max(w0, h0));
+    const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); // transparent PNGs → white, not black
+    g.drawImage(img, 0, 0, w, h);
+    return { url: c.toDataURL('image/jpeg', quality), w, h };
+  }
+  /** Shrink and compress a picked/pasted/dropped image; returns {img, thumb, info}. */
+  async function prepImage(blob) {
+    if (!blob || !/^image\//.test(blob.type || '')) throw new Error('That file isn’t an image. Please pick a screenshot or photo of a chart (JPEG, PNG, WebP…).');
+    if (blob.size > 30 * 1024 * 1024) throw new Error('That image is huge (over 30 MB). Please use a smaller screenshot.');
+    let img;
+    try { img = await loadImageEl(blob); } catch (e) { throw new Error('Couldn’t open that image. Try a JPEG or PNG screenshot.'); }
+    let out = drawScaled(img, UPLOAD_MAX_SIDE, 0.85);
+    for (const [side, q] of [[1280, 0.7], [1024, 0.7], [900, 0.6]]) { if (out.url.length <= UPLOAD_MAX_CHARS) break; out = drawScaled(img, side, q); }
+    if (out.url.length > UPLOAD_MAX_CHARS) throw new Error('That image is still too big after shrinking it. Try a smaller screenshot.');
+    const thumb = drawScaled(img, 160, 0.6).url;
+    const kb = Math.round((out.url.length * 3) / 4 / 1024);
+    return { img: out.url, thumb, info: `${out.w}×${out.h} · ${kb} KB (shrunk in your browser)` };
+  }
+  async function takeImage(blob) {
+    if (up.busy) return;
+    up.error = null; up.result = null;
+    try { Object.assign(up, await prepImage(blob)); } catch (e) { up.img = null; up.thumb = null; up.error = { message: e.message }; }
+    if (parse(baseRoute).view === 'upload') renderUpload();
+  }
+
+  const confTag = (c) => `<span class="conf-tag c-${esc(c)}">${esc(c)}</span>`;
+  const levelChips = (arr, cls) => arr.map((v) => `<span class="lvl ${cls} num">${esc(v)}</span>`).join('');
+  function uploadResultHtml(r) {
+    if (!r.is_chart) {
+      return `<div class="ai-panel up-notchart" role="status"><span class="up-nc-icon" aria-hidden="true">🤔</span><div><b>This doesn’t look like a price chart.</b><p>${esc(r.message)}</p><p class="muted">Try a screenshot of a stock, ETF, crypto or index chart, with the price axis visible if you can.</p></div></div>`;
+    }
+    const a = r.analysis, v = VERDICT[a.signal] || VERDICT['Neutral / unclear'];
+    const p = a.price || {};
+    const facts = [
+      a.asset ? ['Asset', a.asset] : ['Asset', 'can’t read'],
+      ['Timeframe', a.timeframe || 'can’t read'],
+      a.chart_type ? ['Chart', a.chart_type] : null,
+      isNum(p.first) && isNum(p.last) ? ['Move', `${p.first} → ${p.last}${p.first ? ` (${signed(((p.last / p.first) - 1) * 100, 0)})` : ''}`] : null,
+      isNum(p.low) && isNum(p.high) ? ['Range', `${p.low} – ${p.high}`] : null,
+    ].filter(Boolean);
+    const card = (icon, title, body) => (body ? `<div class="ai-card"><h5><span aria-hidden="true">${icon}</span> ${esc(title)}</h5>${body}</div>` : '');
+    const patterns = a.patterns && a.patterns.length
+      ? `<ul class="pat-list">${a.patterns.map((x) => `<li><b>${esc(x.name)}</b> ${confTag(x.confidence)}${x.detail ? `<div>${esc(x.detail)}</div>` : ''}</li>`).join('')}</ul>`
+      : '<p class="muted">No clear pattern the AI was confident about.</p>';
+    const levels = (a.support.length || a.resistance.length ? `<div class="lvl-row">${a.resistance.length ? `<span class="lvl-k">Resistance</span>${levelChips(a.resistance, 'res')}` : ''}</div><div class="lvl-row">${a.support.length ? `<span class="lvl-k">Support</span>${levelChips(a.support, 'sup')}` : ''}</div>` : '') + (a.key_levels ? `<p>${esc(a.key_levels)}</p>` : '');
+    return `<div class="ai-panel up-result">
+      <div class="verdict ${v.cls}">
+        <div class="verdict-main"><span class="verdict-icon" aria-hidden="true">${v.icon}</span><div><div class="verdict-k">Technical signal</div><div class="verdict-v">${esc(v.label)}</div></div></div>
+        <span class="verdict-conf">${esc(a.confidence)} confidence</span>
+      </div>
+      ${a.one_line ? `<p class="ai-summary">${esc(a.one_line)}</p>` : ''}
+      <div class="buysell"><h5>💬 Should I buy or sell?</h5><p>${esc(r.buy_or_sell.answer)}</p><p class="muted">${esc(r.buy_or_sell.caveat)}</p></div>
+      <div class="ai-grid">
+        ${card('🖼️', 'What it shows', `<div class="up-facts">${facts.map(([k, val]) => `<span><i>${esc(k)}</i>${esc(val)}</span>`).join('')}</div>${a.what_it_shows ? `<p>${esc(a.what_it_shows)}</p>` : ''}`)}
+        ${card('📈', 'Trend', `<p><span class="dir-tag d-${esc(a.trend_direction)}">${esc(a.trend_direction)}</span> ${esc(a.trend)}</p>`)}
+        ${card('🧩', 'Patterns', patterns)}
+        ${card('🎯', 'Key levels', levels || '<p class="muted">Can’t read clear levels from the axis.</p>')}
+        ${a.momentum_volume ? card('⚡', 'Momentum & volume', `<p>${esc(a.momentum_volume)}</p>`) : ''}
+      </div>
+      ${a.what_would_change_it ? `<div class="up-change"><h5>🔄 What would change the picture</h5><p>${esc(a.what_would_change_it)}</p></div>` : ''}
+      <div class="up-actions"><button class="btn sm ai-btn" type="button" id="upCoach">🎩 Ask the Value Coach about this</button></div>
+      <p class="up-disclaimer">⚠️ AI-generated from a picture. It can misread charts, axes and numbers, so double-check anything important. Educational only, not personal financial advice.</p>
+      <div class="ai-foot muted">${esc(r.model || '')}${r.generated_at ? ' · ' + esc(fmtWhen(r.generated_at)) : ''}</div>
+    </div>`;
+  }
+  function uploadHistoryHtml() {
+    const list = uploadHistory();
+    if (!list.length) return '';
+    return `<section class="panel up-hist"><div class="up-hist-head"><h3>🕘 Your recent chart reads <span class="muted">· last ${list.length}, saved in this browser only</span></h3><button class="btn sm ghost" type="button" id="upHistClear">Clear</button></div>
+      <div class="up-hist-list">${list.map((h) => {
+        const v = h.is_chart ? VERDICT[h.analysis.signal] || VERDICT['Neutral / unclear'] : null;
+        const line = h.is_chart ? h.analysis.one_line || h.analysis.what_it_shows : h.message;
+        return `<button type="button" class="up-hist-item${up.result && up.result.id === h.id ? ' on' : ''}" data-hist="${esc(h.id)}">
+          ${h.thumb ? `<img src="${esc(h.thumb)}" alt="" width="64" height="40">` : '<span class="up-hist-ph" aria-hidden="true">📷</span>'}
+          <span class="up-hist-txt"><span class="up-hist-top">${v ? `<span class="mini-verdict ${v.cls}">${v.icon} ${esc(v.label)}</span>` : '<span class="mini-verdict neutral">Not a chart</span>'}${h.is_chart && h.analysis.asset ? ` <b>${esc(h.analysis.asset)}</b>` : ''}<span class="muted"> · ${esc(timeAgo(h.generated_at))}</span></span><span class="up-hist-line">${esc(line || '')}</span></span>
+        </button>`;
+      }).join('')}</div></section>`;
+  }
+  function viewUpload(query) {
+    setNav('upload');
+    const n = query && query.get('note');
+    if (n && !up.img && !up.busy) up.note = n.slice(0, 120); // from a stock's "Upload it" link
+    renderUpload();
+  }
+  function renderUpload() {
+    $app.innerHTML = `
+      <div class="page-head"><div><h1>📷 Chart AI</h1><p>Upload a screenshot or photo of any price chart, from any site or app, and the AI explains what it shows and gives a technical verdict.</p></div></div>
+      <div class="up-grid">
+        <section class="panel up-in">
+          <div class="drop${up.img ? ' has-img' : ''}" id="upDrop" tabindex="0" role="button" aria-label="Choose a chart image: drop, paste or click to pick a file">
+            ${up.img ? `<img class="up-preview" src="${up.img}" alt="Your chart">` : `<div class="drop-empty"><span class="drop-icon" aria-hidden="true">🖼️</span><b>Drop a chart image here</b><span class="muted">or <u>choose a file</u> · on a phone, take a photo or pick from your gallery · or paste with <kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>`}
+          </div>
+          <input type="file" id="upFile" accept="image/*" hidden>
+          ${up.img ? `<div class="up-meta"><span class="muted">${esc(up.info)}</span><button class="btn sm ghost" type="button" id="upChange">Change image</button><button class="btn sm ghost" type="button" id="upRemove">Remove</button></div>` : ''}
+          <div class="up-note"><label for="upNote">What is this chart? <span class="muted">(optional)</span></label><input id="upNote" maxlength="120" placeholder="e.g. TSLA, daily" value="${esc(up.note)}" autocomplete="off"></div>
+          <button class="btn primary up-go" type="button" id="upGo"${!up.img || up.busy ? ' disabled' : ''}>${up.busy ? '<span class="ai-spin sm" aria-hidden="true"></span> Analyzing…' : '🤖 Analyze chart'}</button>
+          <p class="up-privacy muted">🔒 The picture is shrunk in your browser and sent to the AI only for this one analysis. It is never stored. Max 10 images an hour.</p>
+        </section>
+        <section class="up-out" id="upOut" aria-live="polite">${uploadOutHtml()}</section>
+      </div>
+      ${uploadHistoryHtml()}`;
+    bindUpload();
+  }
+  function uploadOutHtml() {
+    if (up.busy) return '<div class="ai-panel ai-loading"><span class="ai-spin" aria-hidden="true"></span><div><b>Reading your chart…</b><div class="muted">The AI checks the axes, the trend, patterns and key levels. This takes about 5–15 seconds.</div></div></div>';
+    if (up.error) return `<div class="ai-panel ai-error${up.error.code === 'rate_limited' || up.error.code === 'daily_cap' ? ' ai-wait' : ''}" role="alert"><span aria-hidden="true">${up.error.code === 'rate_limited' || up.error.code === 'daily_cap' ? '⏳' : up.error.code === 'offline' || up.error.code === 'network' ? '📡' : '⚠️'}</span><div><b>${up.error.code === 'rate_limited' ? 'Slow down a little' : up.error.code === 'daily_cap' ? 'The AI is resting for today' : 'Couldn’t analyze the chart'}</b><div>${esc(up.error.message)}</div></div></div>`;
+    if (up.result) return uploadResultHtml(up.result);
+    return `<div class="up-placeholder"><div class="up-ph-icon" aria-hidden="true">📊</div><b>Your analysis shows up here</b><ul><li>🟢 / 🔴 / ⚪ a clear technical verdict with its confidence</li><li>What the chart shows, trend, patterns and key levels</li><li>What would change the picture</li></ul><p class="muted">Works with line and candlestick charts from any broker, app or website.</p></div>`;
+  }
+  function bindUpload() {
+    const drop = document.getElementById('upDrop'), file = document.getElementById('upFile');
+    const pick = () => { if (!up.busy) file.click(); };
+    drop.addEventListener('click', pick);
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault(); drop.classList.remove('over');
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) takeImage(f);
+    });
+    file.addEventListener('change', () => { if (file.files && file.files[0]) takeImage(file.files[0]); file.value = ''; });
+    const ch = document.getElementById('upChange'); if (ch) ch.addEventListener('click', pick);
+    const rm = document.getElementById('upRemove');
+    if (rm) rm.addEventListener('click', () => { if (up.busy) return; up.img = null; up.thumb = null; up.result = null; up.error = null; renderUpload(); });
+    const note = document.getElementById('upNote');
+    note.addEventListener('input', () => { up.note = note.value; });
+    note.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runUpload(); } });
+    document.getElementById('upGo').addEventListener('click', runUpload);
+    bindUploadOut();
+    const hist = $app.querySelector('.up-hist');
+    if (hist) {
+      hist.addEventListener('click', (e) => {
+        if (e.target.closest('#upHistClear')) { store.del(K_UPLOAD_HIST); renderUpload(); return; }
+        const b = e.target.closest('[data-hist]');
+        if (!b || up.busy) return;
+        const h = uploadHistory().find((x) => x.id === b.dataset.hist);
+        if (!h) return;
+        up.result = h; up.error = null; up.img = null; up.thumb = null;
+        renderUpload();
+        document.getElementById('upOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }
+  function bindUploadOut() {
+    const c = document.getElementById('upCoach');
+    if (c) c.addEventListener('click', () => askCoachAboutChart(up.result));
+  }
+  async function runUpload() {
+    if (!up.img || up.busy) return;
+    up.busy = true; up.error = null; up.result = null;
+    renderUpload();
+    const ctrl = new AbortController(); up.ctrl = ctrl;
+    try {
+      const res = await aiPost('/analyze-image', { image: up.img, note: (up.note || '').trim().slice(0, 120) }, ctrl.signal);
+      const j = await res.json();
+      if (!j.ok) throw aiErr(j.error || 'empty', j.message || 'The AI didn’t return an analysis. Please try again.');
+      if (j.is_chart && !(j.analysis && j.buy_or_sell)) throw aiErr('empty', 'The AI didn’t return an analysis. Please try again.');
+      const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), generated_at: j.generated_at || new Date().toISOString(), note: up.note || '', thumb: up.thumb, is_chart: !!j.is_chart, message: j.message || '', analysis: j.analysis || null, buy_or_sell: j.buy_or_sell || null, model: j.model || '' };
+      up.result = entry;
+      saveUploadHistory([entry, ...uploadHistory()]);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      up.error = { code: e.code, message: e.message || 'Something went wrong. Please try again.' };
+    } finally {
+      up.busy = false; if (up.ctrl === ctrl) up.ctrl = null;
+    }
+    if (parse(baseRoute).view === 'upload' && !$modal.firstChild) renderUpload();
+  }
+  function askCoachAboutChart(r) {
+    if (!r || !r.is_chart) return;
+    const a = r.analysis;
+    const ctx = {
+      kind: 'chart_image', asset: a.asset || undefined, timeframe: a.timeframe || undefined, signal: a.signal, confidence: a.confidence,
+      one_line: a.one_line, what_it_shows: a.what_it_shows, trend: a.trend, key_levels: a.key_levels, what_would_change_it: a.what_would_change_it,
+      support: a.support, resistance: a.resistance, patterns: (a.patterns || []).map((p) => `${p.name} (${p.confidence})`),
+    };
+    // coachExtra (see window.ST below) makes the coach use this analysis as its context while this page is open.
+    coachExtra = { kind: 'chart', hint: 'uses the AI read of your uploaded chart', label: 'Chart AI read' + (a.asset ? ' · ' + a.asset : ''), title: a.one_line || 'Your uploaded chart', route: baseRoute, get: () => ctx,
+      starters: ['Should I buy based on this chart?', 'What would a value investor check next?', 'What do support and resistance mean?', 'Why can’t a chart alone tell me what to do?'] };
+    openCoach();
+    sendCoach(`I uploaded a chart${a.asset ? ' of ' + a.asset : ''} and the AI read it as ${a.signal} (${a.confidence} confidence). How should I think about this before buying or selling?`);
+  }
+  // Ctrl+V anywhere on the upload page pastes a screenshot.
+  document.addEventListener('paste', (e) => {
+    if (parse(baseRoute).view !== 'upload' || $modal.firstChild || searchOpen) return;
+    if (e.target && e.target.closest && e.target.closest('#coach')) return;
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (const it of items) {
+      if (it.kind === 'file' && /^image\//.test(it.type)) { e.preventDefault(); takeImage(it.getAsFile()); return; }
+    }
+  });
+
   // ---------- The Value Coach (chat) ----------
   const K_CHAT = 'st.coach.v1';
   const COACH_STARTERS = ['Would a value investor like this company?', 'What’s this company’s moat?', 'Explain P/E like I’m 12', 'What should I check before buying?'];
@@ -2183,6 +2412,7 @@
   /** What the coach is "looking at": the open stock, else the theme page (or explore theme) under it. */
   function coachContext() {
     if (!DATA) return null;
+    if (!modalTk && coachExtra && coachExtra.route === baseRoute) return coachExtra;
     if (modalTk && stock(modalTk)) return { kind: 'stock', label: modalTk, title: stock(modalTk).name, get: () => stockCtx(modalTk) };
     const { view, arg, query } = parse(baseRoute);
     let theme = null;
@@ -2258,12 +2488,12 @@
     const el = document.getElementById('coachCtx');
     if (!el || !coach.open) return;
     const c = coachContext();
-    el.innerHTML = c ? `<span class="ctx-chip" title="${esc(c.title)}"><span class="ctx-dot" aria-hidden="true"></span>Talking about: <b>${esc(c.label)}</b></span><span class="muted ctx-hint">uses the ${c.kind === 'stock' ? 'stock' : 'theme'} you have open</span>`
+    el.innerHTML = c ? `<span class="ctx-chip" title="${esc(c.title)}"><span class="ctx-dot" aria-hidden="true"></span>Talking about: <b>${esc(c.label)}</b></span><span class="muted ctx-hint">${c.hint ? esc(c.hint) : `uses the ${c.kind === 'stock' ? 'stock' : c.kind === 'lesson' ? 'lesson' : 'theme'} you have open`}</span>`
       : '<span class="ctx-chip off">General chat</span><span class="muted ctx-hint">open a stock or theme to talk about it</span>';
     const starters = document.getElementById('coachStarters');
     if (starters) starters.innerHTML = startersHtml(c);
   }
-  const startersHtml = (c) => (c ? (c.kind === 'theme' ? COACH_STARTERS_THEME : COACH_STARTERS) : COACH_STARTERS_GENERAL).map((q) => `<button type="button" class="starter" data-starter="${esc(q)}">${esc(q)}</button>`).join('');
+  const startersHtml = (c) => (c ? (c.starters || (c.kind === 'theme' ? COACH_STARTERS_THEME : COACH_STARTERS)) : COACH_STARTERS_GENERAL).map((q) => `<button type="button" class="starter" data-starter="${esc(q)}">${esc(q)}</button>`).join('');
   function bubbleHtml(m, i) {
     if (m.role === 'user') return `<div class="msg user" data-mi="${i}"><div class="bubble">${esc(m.content)}</div>${m.about ? `<div class="msg-meta">about ${esc(m.about)}</div>` : ''}</div>`;
     const body = m.content ? mdToHtml(m.content) : m.pending ? '<span class="typing" aria-label="The coach is typing"><i></i><i></i><i></i></span>' : '';
@@ -2375,6 +2605,8 @@
     else if (view === 'leaderboard') viewLeaderboard();
     else if (view === 'screener') viewScreener(query);
     else if (view === 'added') viewAdded();
+    else if (view === 'upload') viewUpload(query);
+    else if (EXT_VIEWS[view]) { setNav(view); try { EXT_VIEWS[view].render($app, arg, query); } catch (e) { console.error(e); $app.innerHTML = `<div class="empty"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`; } }
     else viewHome();
   }
   let renderedBase = null;
@@ -2392,7 +2624,8 @@
     document.querySelectorAll('.toast').forEach((t) => t.remove());
     baseRoute = hash;
     if (renderedBase !== hash) { renderBase(hash); renderedBase = hash; window.scrollTo(0, 0); }
-    const titles = { edit: 'My themes', watchlist: 'Watchlist', leaderboard: 'Leaderboard', all: query.get('sector') || 'All stocks', etfs: query.get('cat') || 'ETFs', explore: 'Explore', israel: 'Israel', screener: 'Screener', added: 'Added by you' };
+    const titles = { edit: 'My themes', watchlist: 'Watchlist', leaderboard: 'Leaderboard', all: query.get('sector') || 'All stocks', etfs: query.get('cat') || 'ETFs', explore: 'Explore', israel: 'Israel', screener: 'Screener', added: 'Added by you', upload: 'Chart AI' };
+    if (!titles[view] && EXT_VIEWS[view]) titles[view] = EXT_VIEWS[view].title;
     document.title = view === 'theme' ? `${arg} · Stock Themes` : titles[view] ? `${titles[view]} · Stock Themes` : 'Stock Themes';
     updateCoachCtx();
   }
@@ -2418,6 +2651,26 @@
     else route();
   });
 
+  // ---------- Hooks for the extra pages in js/ (portfolio, practice, lessons, calendar) ----------
+  // EXT_VIEWS[name] = {render($app, arg, query), title}; stockHooks run after the stock detail renders.
+  var EXT_VIEWS = {}, stockHooks = [], coachExtra = null;
+  window.ST = Object.assign(window.ST || {}, {
+    data: () => DATA, stock, isEtf, esc, isNum, fmtPrice, fmtPct, fmtCap, pill, toUsd, toast, store, setNav,
+    sparkline, themesOf, iconFor, loadDetail, timeAgo, fmtWhen,
+    watchlist: () => watch.slice(), categories: () => categories,
+    views: EXT_VIEWS,
+    onStock: (fn) => stockHooks.push(fn),
+    /** Re-render the current page (after an extra page changed its data). */
+    rerender: () => { if (!DATA) return; const y = window.scrollY; renderedBase = null; renderBase(baseRoute); renderedBase = baseRoute; window.scrollTo(0, y); },
+    /** Open the Value Coach about a non-stock topic (a lesson): sets the context chip and pre-fills a question. */
+    askCoach: ({ label, title, question, starters }) => {
+      coachExtra = { kind: 'lesson', label, title: title || label, route: baseRoute, starters, get: () => null };
+      openCoach();
+      const input = document.getElementById('coachInput');
+      if (input && question) { input.value = question; input.dispatchEvent(new Event('input')); input.focus(); }
+    },
+  });
+
   // ---------- Boot ----------
   mountCoach();
   fetch('data/summary.json', { cache: 'no-cache' })
@@ -2429,6 +2682,7 @@
       document.getElementById('updated').textContent = 'Last updated ' + fmtWhen(DATA.updated_at);
       route();
       if (coach.open) renderCoach();
+      window.dispatchEvent(new Event('st:data'));
     })
     .catch((err) => {
       $app.innerHTML = `<div class="empty"><h2>Couldn’t load data</h2><p>${esc(err.message)}. Run <code>python3 scripts/fetch_data.py</code>, then serve the <code>site/</code> folder with <code>python3 -m http.server</code>.</p></div>`;

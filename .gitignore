@@ -7,3 +7,4 @@ site/data/summary.json
 site/data/stocks/
 .wrangler/
 worker/.wrangler/
+worker-alerts/.wrangler/

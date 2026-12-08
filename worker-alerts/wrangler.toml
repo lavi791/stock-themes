@@ -1,0 +1,43 @@
+# Cloudflare Worker for the Stock Themes site: price alerts and a daily summary sent to your phone through ntfy,
+# and AI good/bad/neutral tags for news headlines.
+# Deploy:  cd worker-alerts && wrangler deploy
+# Secret:  wrangler secret put NTFY_TOPIC   (the ntfy topic your phone subscribes to; never commit it)
+name = "stock-themes-alerts"
+main = "index.js"
+compatibility_date = "2025-09-01"
+account_id = "38bf2893101f453d4f3e18c9d4118983"
+workers_dev = true
+
+# Workers AI (shared free allowance of 10,000 neurons a day with stock-themes-ai)
+[ai]
+binding = "AI"
+
+# News-tag cache (7 days per headline), the following list and the daily-summary settings
+[[kv_namespaces]]
+binding = "KV"
+id = "72853bfda5074d53b427a24b1781e940"
+
+# Alerts, check state and exact rate-limit / AI-usage counters (one global SQLite Durable Object, free plan)
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "AlertsHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AlertsHub"]
+
+# Short burst limit per IP (in memory per Cloudflare location)
+[[ratelimits]]
+name = "BURST"
+namespace_id = "2001"
+simple = { limit = 30, period = 60 }
+
+[triggers]
+# 1) price alerts: every 15 minutes, Mon–Fri 06:00–21:59 UTC (acts only when summary.json's updated_at changed)
+# 2) daily summary: 21:15 UTC Mon–Fri, after the US close (a custom time in settings is served by cron 1)
+crons = ["*/15 6-21 * * 1-5", "15 21 * * 1-5"]
+
+[vars]
+ALLOWED_ORIGINS = "https://lavi791.github.io,http://localhost:8000,http://127.0.0.1:8000"
+SITE_URL = "https://lavi791.github.io/stock-themes/"
+DATA_URL = "https://lavi791.github.io/stock-themes/data/summary.json"
