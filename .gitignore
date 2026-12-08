@@ -5,3 +5,5 @@ node_modules/
 # generated every run by scripts/fetch_data.py and published straight to Pages
 site/data/summary.json
 site/data/stocks/
+.wrangler/
+worker/.wrangler/
