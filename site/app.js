@@ -1,6 +1,7 @@
 /* Stock Themes: static, hash-routed dashboard. Data comes from data/summary.json (every ticker, table fields
    + a small sparkline), data/stocks/<TICKER>.json (detail, loaded lazily) and data/insights.json (lazily),
-   all written by scripts/fetch_data.py. Theme edits, stars and filters live in localStorage only. */
+   all written by scripts/fetch_data.py. Theme edits, stars and filters live in localStorage only.
+   AI features (chart analysis, the Value Coach chat, "add a ticker") call the Cloudflare Worker in worker/ (AI_BASE). */
 (function () {
   'use strict';
 
@@ -138,14 +139,16 @@
     icons = Object.assign({}, DEFAULT_ICONS, store.get(K_ICONS, {}));
   }
   const isCustomized = () => store.get(K_CATS, null) !== null;
-  function saveCategories() { store.set(K_CATS, categories); store.set(K_ICONS, icons); indexCache.clear(); }
+  function saveCategories() { store.set(K_CATS, categories); store.set(K_ICONS, icons); indexCache.clear(); searchIndex = null; }
 
   // Lazy detail files and insights.
   const detailCache = new Map();
+  const detailData = new Map();   // resolved detail files (the chat reads them synchronously)
   function loadDetail(tk) {
     if (!detailCache.has(tk)) {
       detailCache.set(tk, fetch('data/stocks/' + encodeURIComponent(tk) + '.json', { cache: 'no-cache' })
-        .then((r) => (r.ok ? r.json() : null)).catch(() => null));
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        .then((j) => { if (j) detailData.set(tk, j); return j; }));
     }
     return detailCache.get(tk);
   }
@@ -176,7 +179,7 @@
     groupCache.etfs = g;
     return g;
   }
-  const allStocks = () => groupCache.stocks || (groupCache.stocks = Object.values(DATA.stocks).filter((s) => !isEtf(s) && (s.sp500 || s.themes)));
+  const allStocks = () => groupCache.stocks || (groupCache.stocks = Object.values(DATA.stocks).filter((s) => !isEtf(s) && (s.sp500 || s.themes || s.added)));
   const allEtfs = () => groupCache.etfList || (groupCache.etfList = Object.values(DATA.stocks).filter(isEtf));
   function sectorMedianPe(sector) {
     groupCache.pe = groupCache.pe || {};
@@ -661,6 +664,7 @@
     { key: 'ticker', label: 'Ticker', l: true, get: (s, tk) => tk },
     { key: 'themes', label: 'Themes', l: true, nosort: true },
     { key: 'sector', label: 'Sector', l: true, get: (s) => s && s.sector },
+    { key: 'group', label: 'Sector / group', l: true, get: (s) => s && (isEtf(s) ? s.etf_group || s.category : s.sector) },
     { key: 'price', label: 'Price', get: (s) => s && toUsd(s.price, s.currency) },
     { key: 'change_1d', label: '1D', get: (s) => s && s.change_1d },
     { key: 'return_1m', label: '1M', get: (s) => s && s.return_1m },
@@ -691,6 +695,7 @@
         return `<td class="l themes-cell"><div class="row-chips">${ts.length ? ts.map((n) => `<a class="chip sm" href="#/theme/${encodeURIComponent(n)}">${esc(iconFor(n))} ${esc(n)}</a>`).join('') : `<span class="muted" style="font-size:12px">${isEtf(s) ? esc(s.etf_group || 'ETF') : s && s.il ? '🇮🇱 ' + esc(IL_TABS[s.il]) : esc((s && s.sector) || 'Not in a theme')}</span>`}</div></td>`;
       }
       case 'sector': return `<td class="l sector-cell" title="${esc(s.industry || '')}">${esc(s.sector || '—')}</td>`;
+      case 'group': return `<td class="l sector-cell" title="${esc((isEtf(s) ? s.category : s.industry) || '')}">${isEtf(s) ? '<span class="etf-tag">ETF</span> ' : ''}${esc((isEtf(s) ? s.etf_group || s.category : s.sector) || '—')}</td>`;
       case 'price': return `<td>${fmtPrice(s.price, s.currency)}</td>`;
       case 'change_1d': return `<td>${fmtPct(s.change_1d)}</td>`;
       case 'return_1m': return `<td>${fmtPct(s.return_1m, 1)}</td>`;
@@ -777,7 +782,7 @@
         const act = () => {
           const st = sortState[sortKey];
           if (st.key === th.dataset.key) st.dir = -st.dir;
-          else { st.key = th.dataset.key; st.dir = ['ticker', 'sector', 'expense_ratio', 'pe'].includes(th.dataset.key) ? 1 : -1; }
+          else { st.key = th.dataset.key; st.dir = ['ticker', 'sector', 'group', 'expense_ratio', 'pe'].includes(th.dataset.key) ? 1 : -1; }
           render();
         };
         th.addEventListener('click', act);
@@ -902,8 +907,8 @@
 
     $app.innerHTML = `
       <div class="page-head">
-        <div><h1>${sector ? `${SECTOR_ICONS[sector] || ''} ${esc(sector)}` : 'All stocks'}</h1><p>${spOnly ? 'S&amp;P 500 companies' : 'S&amp;P 500 companies plus every theme stock'}, grouped by GICS sector · ${inSector.length} stocks</p></div>
-        <button class="btn primary" type="button" data-random title="${esc(randomLabel())}">🎲 ${sector ? 'Random from ' + esc(sector) : 'Random S&amp;P 500 stock'}</button>
+        <div><h1>${sector ? `${SECTOR_ICONS[sector] || ''} ${esc(sector)}` : 'All stocks'}</h1><p>${spOnly ? 'S&amp;P 500 companies' : 'S&amp;P 500 companies plus every theme stock and the stocks added by you'}, grouped by GICS sector · ${inSector.length} stocks</p></div>
+        <div class="toolbar"><a class="btn ghost" href="#/added">➕ Added by you${(DATA.added || []).length ? ` <span class="cnt muted">${DATA.added.length}</span>` : ''}</a><button class="btn primary" type="button" data-random title="${esc(randomLabel())}">🎲 ${sector ? 'Random from ' + esc(sector) : 'Random S&amp;P 500 stock'}</button></div>
       </div>
       <div class="sector-chips" role="tablist" aria-label="Sector">
         <button type="button" role="tab" class="pick-chip${!sector ? ' on' : ''}" data-sector="" aria-selected="${!sector}">All <span class="cnt">${base.length}</span></button>
@@ -1191,6 +1196,7 @@
   }
 
   function viewStock(tk) {
+    if (modalTk !== tk) modalRange = '1Y';
     modalTk = tk;
     document.body.style.overflow = 'hidden';
     renderStockModal(tk, null);
@@ -1285,8 +1291,14 @@
         ${actions}
         <div class="insight-panel">${insightHtml(ins, { loading })}${INSIGHTS ? disclaimerHtml() : ''}</div>
         <div class="quote"><span class="px num" id="qPx">${fmtPrice(s.price, s.currency)}</span><span id="qChg">${pill(s.change_1d)} <span class="muted" style="font-size:13px">today</span></span><span class="hover-read" id="qHover">Close ${esc(s.last_close_date || '')}</span></div>
-        <div class="chart-head"><div class="seg" role="tablist">${['1M', '6M', '1Y', '5Y'].map((r) => `<button type="button" data-range="${r}" class="${r === '1Y' ? 'on' : ''}">${r}</button>`).join('')}</div><span id="rangeRet" class="num"></span></div>
+        <div class="chart-head"><div class="seg" role="tablist">${['1M', '6M', '1Y', '5Y'].map((r) => `<button type="button" data-range="${r}" class="${r === modalRange ? 'on' : ''}">${r}</button>`).join('')}</div><span id="rangeRet" class="num"></span></div>
         <div class="chart" id="pxChart"></div>
+        ${loading ? '' : `<div class="ai-bar">
+          <button class="btn sm ai-btn" type="button" id="aiChartBtn">🤖 Analyze chart with AI <span class="muted" id="aiRangeLbl">(${modalRange})</span></button>
+          <label class="toggle sm" title="Draw the 50- and 200-day moving averages and the support/resistance levels the AI uses"><input type="checkbox" id="ovChk"${overlayOn ? ' checked' : ''}><span class="knob"></span>Averages &amp; levels</label>
+          <span class="ov-legend" id="ovLegend"${overlayOn ? '' : ' hidden'}><span><i class="sw sma50"></i>50-day</span><span><i class="sw sma200"></i>200-day</span><span><i class="sw sup"></i>support</span><span><i class="sw res"></i>resistance</span></span>
+        </div>
+        <div id="aiChartOut" aria-live="polite"></div>`}
         <div class="grid-stats">${statsHtml}</div>
         ${d.summary ? `<h4 class="sub">About</h4><p class="about">${esc(d.summary)}</p>` : ''}
         ${d.website ? `<a class="muted" href="${esc(d.website)}" target="_blank" rel="noopener noreferrer" style="font-size:13px">${esc(d.website.replace(/^https?:\/\/(www\.)?/, ''))} ↗</a>` : ''}
@@ -1300,7 +1312,9 @@
 
     const el = document.getElementById('pxChart');
     if (loading) { el.innerHTML = `<div class="chart-fallback chart-loading">${sparkline(s.spark, { w: 800, h: 280 })}</div>`; const svg = el.querySelector('svg'); svg.style.width = '100%'; svg.style.height = '100%'; return; }
+    let tech = null;
     const setRange = (r) => {
+      modalRange = r;
       $modal.querySelectorAll('[data-range]').forEach((b) => b.classList.toggle('on', b.dataset.range === r));
       const h1 = d.history_1y || [];
       let pts;
@@ -1315,13 +1329,64 @@
       }
       const ret = pts.length > 1 ? (pts[pts.length - 1][1] / pts[0][1] - 1) * 100 : null;
       document.getElementById('rangeRet').innerHTML = isNum(ret) ? `${fmtPct(ret, 1)} <span class="muted" style="font-size:12.5px">over ${r}</span>` : '';
-      drawPriceChart(el, pts, ret);
+      tech = techSummary(s, d, r, pts);
+      drawPriceChart(el, pts, ret, overlayOn && tech ? tech.overlay : null);
+      showChartAi(tk, s, r, tech);
     };
     $modal.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => setRange(b.dataset.range)));
-    setRange('1Y');
+    document.getElementById('ovChk').addEventListener('change', (e) => {
+      overlayOn = e.target.checked; store.set(K_OVERLAY, overlayOn);
+      document.getElementById('ovLegend').hidden = !overlayOn;
+      setRange(modalRange);
+    });
+    document.getElementById('aiChartBtn').addEventListener('click', () => runChartAi(tk, s, modalRange, tech, () => {
+      if (!overlayOn) { overlayOn = true; store.set(K_OVERLAY, true); const c = document.getElementById('ovChk'); if (c) c.checked = true; document.getElementById('ovLegend').hidden = false; setRange(modalRange); }
+    }));
+    setRange(modalRange);
   }
 
-  function drawPriceChart(el, pts, ret) {
+  // ---------- AI chart analyzer (per ticker + range + close date, cached in sessionStorage) ----------
+  const K_OVERLAY = 'st.chartOverlay.v1';
+  let overlayOn = !!store.get(K_OVERLAY, false);
+  let modalRange = '1Y';
+  const chartAiKey = (tk, s, r) => `st.ai.chart.v1:${tk}:${r}:${s.last_close_date || ''}`;
+  const chartAiInflight = new Map();
+  function showChartAi(tk, s, r, tech) {
+    const out = document.getElementById('aiChartOut');
+    const lbl = document.getElementById('aiRangeLbl');
+    const btn = document.getElementById('aiChartBtn');
+    if (!out || modalTk !== tk) return;
+    if (lbl) lbl.textContent = `(${r})`;
+    const key = chartAiKey(tk, s, r);
+    const cached = sess.get(key, null);
+    if (btn) { btn.disabled = chartAiInflight.has(key) || !tech; btn.hidden = !!cached; }
+    if (cached) out.innerHTML = aiChartHtml(cached, cached.payload);
+    else if (chartAiInflight.has(key)) out.innerHTML = `<div class="ai-panel ai-loading"><span class="ai-spin" aria-hidden="true"></span><div><b>Reading the ${esc(r)} chart…</b><div class="muted">The AI looks at trend, momentum, key levels and volatility. This takes about 10 seconds.</div></div></div>`;
+    else out.innerHTML = '';
+  }
+  async function runChartAi(tk, s, r, tech, onDone) {
+    if (!tech) return;
+    const key = chartAiKey(tk, s, r);
+    if (chartAiInflight.has(key)) return;
+    chartAiInflight.set(key, true);
+    showChartAi(tk, s, r, tech);
+    let err = null;
+    try {
+      const res = await aiPost('/analyze-chart', tech.payload);
+      const j = await res.json();
+      if (!j.ok || !(j.sections && j.sections.length)) throw aiErr('empty', 'The AI didn’t return an analysis. Please try again.');
+      sess.set(key, { range: r, sections: j.sections, summary: j.summary, model: j.model, generated_at: j.generated_at, payload: tech.payload });
+    } catch (e) { err = e; }
+    chartAiInflight.delete(key);
+    if (modalTk !== tk || modalRange !== r) return;
+    showChartAi(tk, s, r, tech);
+    if (err) {
+      const out = document.getElementById('aiChartOut');
+      if (out) out.innerHTML = `<div class="ai-panel ai-error" role="alert"><span aria-hidden="true">⚠️</span><div><b>Couldn’t analyze the chart.</b><div>${esc(err.message)}</div></div></div>`;
+    } else if (onDone) onDone();
+  }
+
+  function drawPriceChart(el, pts, ret, overlay) {
     if (modalChart) { try { modalChart.remove(); } catch (e) { /* ignore */ } modalChart = null; }
     el.innerHTML = '';
     if (!pts.length) { el.innerHTML = '<div class="empty">No price history.</div>'; return; }
@@ -1343,6 +1408,17 @@
     modalChart = chart;
     const series = chart.addAreaSeries({ lineColor: col, topColor: hexA(col, 0.28), bottomColor: hexA(col, 0), lineWidth: 2, priceLineVisible: false });
     series.setData(toLW(pts));
+    if (overlay) {
+      const line = (color, data, style) => {
+        if (data.length < 2) return;
+        const ls = chart.addLineSeries({ color, lineWidth: 1.5, lineStyle: style || 0, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+        ls.setData(toLW(data.map(([d, v]) => [d, +v.toFixed(4)])));
+      };
+      line(cssVar('--sma50') || '#f59e0b', overlay.sma50);
+      line(cssVar('--sma200') || '#8b5cf6', overlay.sma200);
+      overlay.support.forEach((p) => series.createPriceLine({ price: p, color: cssVar('--up'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'support' }));
+      overlay.resistance.forEach((p) => series.createPriceLine({ price: p, color: cssVar('--down'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'resistance' }));
+    }
     chart.timeScale().fitContent();
     const hover = document.getElementById('qHover');
     const def = hover.textContent;
@@ -1465,6 +1541,819 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 2600);
   }
 
+  // ---------- AI backend (Cloudflare Worker in worker/: chart analysis, Value Coach chat, ticker requests) ----------
+  const AI_BASE = 'https://stock-themes-ai.barberpro-nj.workers.dev';
+  const AI_LABEL = 'AI-generated, educational only, may be wrong, not financial advice';
+  const sess = {
+    get(key, fallback) { try { const v = sessionStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
+    set(key, val) { try { sessionStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* full or blocked */ } },
+    del(key) { try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ } },
+  };
+  const aiErr = (code, message) => Object.assign(new Error(message), { code });
+  const OFFLINE_MSG = 'You seem to be offline. Check your connection and try again.';
+  /** POST JSON to the Worker; throws an Error with a friendly message (rate limits, offline, server errors). */
+  async function aiPost(path, body, signal) {
+    if (navigator.onLine === false) throw aiErr('offline', OFFLINE_MSG);
+    let res;
+    try {
+      res = await fetch(AI_BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      throw aiErr('network', navigator.onLine === false ? OFFLINE_MSG : 'Couldn’t reach the AI service. Check your connection, or try again in a minute.');
+    }
+    if (!res.ok) {
+      let j = null;
+      try { j = await res.json(); } catch (e) { /* not JSON */ }
+      throw aiErr((j && j.error) || 'http_' + res.status, (j && j.message) || `The AI service had a problem (error ${res.status}). Please try again.`);
+    }
+    return res;
+  }
+
+  /** Tiny, safe Markdown: the text is HTML-escaped first, then **bold**, *italic*, `code`, headings and lists. */
+  function mdInline(s) {
+    return s.replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/__([^_]+?)__/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)/g, '$1<em>$2</em>')
+      .replace(/(^|[^_\w])_(?!\s)([^_]+?)_(?!\w)/g, '$1<em>$2</em>');
+  }
+  function mdToHtml(md) {
+    const lines = esc(md || '').replace(/\r/g, '').split('\n');
+    let html = '', list = null, para = [];
+    const flush = () => { if (para.length) { html += `<p>${mdInline(para.join(' '))}</p>`; para = []; } };
+    const close = () => { if (list) { html += `</${list}>`; list = null; } };
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      let m;
+      if (!line.trim()) { flush(); close(); continue; }
+      if ((m = /^\s*#{1,6}\s+(.*)$/.exec(line))) { flush(); close(); html += `<h5>${mdInline(m[1].replace(/\*\*/g, ''))}</h5>`; continue; }
+      if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { flush(); close(); continue; }
+      if ((m = /^\s*[-*•+]\s+(.*)$/.exec(line))) { flush(); if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += `<li>${mdInline(m[1])}</li>`; continue; }
+      if ((m = /^\s*\d{1,2}[.)]\s+(.*)$/.exec(line))) { flush(); if (list !== 'ol') { close(); html += '<ol>'; list = 'ol'; } html += `<li>${mdInline(m[1])}</li>`; continue; }
+      if (list && /^\s{2,}\S/.test(raw)) { html = html.replace(/<\/li>$/, ' ' + mdInline(line.trim()) + '</li>'); continue; }
+      close(); para.push(line.trim());
+    }
+    flush(); close();
+    return html;
+  }
+
+  // ---------- Added by you (ticker requests) ----------
+  const REQ_RE = /^(?:[A-Z]{1,5}(?:-[A-Z]{1,2})?|[A-Z0-9]{1,8}\.TA)$/;
+  const looksLikeTicker = (q) => { const t = q.trim().toUpperCase(); return t.length <= 12 && REQ_RE.test(t); };
+  const K_REQ = 'st.requested.v1';
+  let remoteRequested = null;
+  let requestedPromise = null;
+  function loadRequested(force) {
+    if (!requestedPromise || force) {
+      requestedPromise = fetch(AI_BASE + '/requested-tickers' + (force ? '?t=' + Date.now() : ''), { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { remoteRequested = j && Array.isArray(j.tickers) ? j.tickers : []; return remoteRequested; })
+        .catch(() => { requestedPromise = null; return null; });
+    }
+    return requestedPromise;
+  }
+  const localRequested = () => { const v = store.get(K_REQ, []); return Array.isArray(v) ? v.filter((x) => x && typeof x.ticker === 'string') : []; };
+  function addedStatus(tk) {
+    if (stock(tk)) return 'live';
+    const a = (DATA.added || []).find((x) => x.ticker === tk);
+    if ((a && a.status === 'not_found') || failed(tk)) return 'not_found';
+    return 'pending';
+  }
+  /** Everything requested: from summary.json (last refresh), the Worker's list and this browser's own requests. */
+  function addedList() {
+    const m = new Map();
+    const put = (tk, at, src) => { if (!tk) return; const cur = m.get(tk); if (!cur) m.set(tk, { ticker: tk, added_at: at || null, source: src }); else if (!cur.added_at && at) cur.added_at = at; };
+    (DATA.added || []).forEach((a) => put(a.ticker, a.added_at, a.source));
+    (remoteRequested || []).forEach((a) => put(a.ticker, a.added_at, 'request'));
+    localRequested().forEach((a) => put(a.ticker, a.at, 'request'));
+    return [...m.values()].map((a) => Object.assign(a, { status: addedStatus(a.ticker) }))
+      .sort((a, b) => (b.added_at || '').localeCompare(a.added_at || '') || a.ticker.localeCompare(b.ticker));
+  }
+  const NEXT_UPDATE_NOTE = 'New tickers show up after the next hourly data update: within about an hour, and only while updates run (Monday to Friday, 06:35–21:35 UTC, around market hours).';
+  /** Ask the Worker to add a ticker. Resolves {ok, message}. */
+  async function requestTicker(raw) {
+    const tk = String(raw || '').trim().toUpperCase();
+    if (!looksLikeTicker(tk)) return { ok: false, message: 'That doesn’t look like a ticker. Use a US symbol like SOFI or BRK-B, or a Tel Aviv one like TEVA.TA.' };
+    if (stock(tk)) return { ok: true, live: true, message: `${tk} is already on the site.` };
+    try {
+      const res = await aiPost('/request-ticker', { ticker: tk });
+      const j = await res.json();
+      const list = localRequested().filter((x) => x.ticker !== tk);
+      list.push({ ticker: tk, at: j.added_at || new Date().toISOString() });
+      store.set(K_REQ, list.slice(-300));
+      loadRequested(true);
+      const st = addedStatus(tk);
+      if (st === 'not_found') return { ok: true, message: `${tk} was requested before, but Yahoo Finance had no data for it at the last update. Check the symbol (Tel Aviv stocks end in .TA).` };
+      return { ok: true, message: `${j.already ? `${tk} is already on the request list.` : `✅ Requested ${tk}.`} ${NEXT_UPDATE_NOTE}` };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  }
+  const STATUS_BADGE = {
+    live: '<span class="st-badge live">On the site</span>',
+    pending: '<span class="st-badge pending">Waiting for the next update</span>',
+    not_found: '<span class="st-badge nf">Not found on Yahoo</span>',
+  };
+
+  function viewAdded() {
+    setNav('all');
+    const render = () => {
+      const list = addedList();
+      const live = list.filter((a) => a.status === 'live');
+      const other = list.filter((a) => a.status !== 'live');
+      const table = stockTable('addedTable', cols('ticker', 'group', 'price', 'change_1d', 'return_1m', 'return_ytd', 'return_1y', 'market_cap', 'pe', 'dividend_yield', 'range', 'spark'), '__added', { defaultSort: 'ticker' });
+      if (!sortState.__added.key || sortState.__added.key === 'ticker') sortState.__added.dir = 1;
+      $app.innerHTML = `
+        <div class="crumbs"><a href="#/all">All stocks</a> / Added by you</div>
+        <div class="page-head">
+          <div><h1>➕ Added by you</h1><p>Tickers people asked for with the search box (and any in <code>extra_tickers.json</code>). ${esc(NEXT_UPDATE_NOTE)}</p></div>
+        </div>
+        <form class="new-theme add-form" id="addForm" autocomplete="off">
+          <div class="field name"><label for="addTk">Ticker</label><input id="addTk" maxlength="12" placeholder="e.g. SOFI, BRK-B, TEVA.TA" style="text-transform:uppercase" spellcheck="false"></div>
+          <button class="btn primary" type="submit">➕ Add to the site</button>
+          <div class="add-msg" id="addMsg" role="status"></div>
+        </form>
+        ${other.length ? `<div class="panel req-list"><h3>Requested, not on the site yet <span class="muted">· ${other.length}</span></h3>
+          ${other.map((a) => `<div class="req-row"><span class="req-tk">${esc(a.ticker)}</span>${STATUS_BADGE[a.status]}<span class="muted req-when">${a.added_at ? 'requested ' + esc(timeAgo(a.added_at)) : a.source === 'file' ? 'from extra_tickers.json' : ''}</span></div>`).join('')}
+        </div>` : ''}
+        <div class="section-title" style="margin-top:18px"><h2>On the site <span class="muted" style="font-weight:500">· ${live.length}</span></h2></div>
+        ${live.length ? table.html : '<div class="panel empty" style="padding:28px 16px">Nothing added yet. Search for any ticker with the search box (press <kbd>/</kbd>) and pick “➕ Add”.</div>'}`;
+      if (live.length) table.mount(() => live.map((a) => ({ tk: a.ticker, s: stock(a.ticker) })))();
+      document.getElementById('addForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('addTk');
+        const msg = document.getElementById('addMsg');
+        msg.textContent = 'Sending…'; msg.className = 'add-msg';
+        const r = await requestTicker(inp.value);
+        if (parse(baseRoute).view !== 'added') return;
+        if (r.ok && !r.live) { render(); const m2 = document.getElementById('addMsg'); m2.textContent = r.message; m2.className = 'add-msg ok'; }
+        else { msg.textContent = r.message; msg.className = 'add-msg ' + (r.ok ? 'ok' : 'bad'); }
+      });
+    };
+    render();
+    loadRequested().then(() => { if (parse(baseRoute).view === 'added' && !$app.querySelector('#addTk:focus')) render(); });
+  }
+
+  // ---------- Search (header button, "/" or Ctrl+K) ----------
+  let searchIndex = null;
+  let searchOpen = false;
+  const HE_RE = /[֐-׿]/;
+  const normHe = (s) => String(s || '').replace(/[֑-ׇ"'׳״\-.]/g, '').replace(/\s+/g, ' ').trim();
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function buildSearchIndex() {
+    const items = Object.values(DATA.stocks).map((s) => ({
+      kind: isEtf(s) ? 'etf' : 'stock', id: s.ticker, tk: s.ticker.toLowerCase(), tkBase: s.ticker.toLowerCase().replace(/\.ta$/, ''),
+      nl: (s.name || '').toLowerCase(), he: normHe(s.name_he), s, weight: Math.log10(1 + (capUsd(s) || 0)),
+    }));
+    Object.keys(categories).forEach((n) => items.push({ kind: 'theme', id: n, tk: '', tkBase: '', nl: n.toLowerCase(), he: '', weight: 13 }));
+    searchIndex = items;
+  }
+  /** Characters of q in order inside hay, packed tightly: a simple typo-tolerant match ("nvdia" -> "nvidia"). */
+  function fuzzySpan(hay, q) {
+    let best = 0;
+    for (let start = hay.indexOf(q[0]); start >= 0 && start < hay.length; start = hay.indexOf(q[0], start + 1)) {
+      let j = start, ok = true;
+      for (let i = 1; i < q.length; i++) { j = hay.indexOf(q[i], j + 1); if (j < 0) { ok = false; break; } }
+      if (!ok) break;
+      const span = j - start + 1;
+      if (span <= q.length * 1.7) { const sc = 260 - span * 4 + (start === 0 || hay[start - 1] === ' ' ? 40 : 0); best = Math.max(best, sc); }
+    }
+    return best;
+  }
+  function scoreItem(it, q, qHe) {
+    let sc = 0;
+    if (it.tk) {
+      if (it.tk === q || it.tkBase === q) sc = 1000;
+      else if (it.tk.startsWith(q)) sc = 820 - (it.tk.length - q.length) * 12;
+      else if (q.length >= 2 && it.tk.includes(q)) sc = 420;
+    }
+    if (it.nl && !qHe) {
+      if (it.nl.startsWith(q)) sc = Math.max(sc, 720);
+      else if (new RegExp('(^|[\\s\\-&(.])' + escRe(q)).test(it.nl)) sc = Math.max(sc, 620);
+      else if (q.length >= 3 && it.nl.includes(q)) sc = Math.max(sc, 380);
+      else if (q.length >= 3 && !sc) sc = fuzzySpan(it.nl, q);
+    }
+    if (qHe && it.he) {
+      if (it.he.startsWith(qHe)) sc = Math.max(sc, 760);
+      else if (it.he.includes(' ' + qHe)) sc = Math.max(sc, 640);
+      else if (it.he.includes(qHe)) sc = Math.max(sc, 500);
+      else if (qHe.length >= 3) sc = Math.max(sc, fuzzySpan(it.he, qHe));
+    }
+    if (sc <= 0) return 0;
+    return sc + it.weight * 4 + (it.kind === 'theme' ? 30 : 0);
+  }
+  function searchResults(raw) {
+    const q = raw.trim().toLowerCase();
+    if (!searchIndex) buildSearchIndex();
+    if (!q) {
+      const starred = watch.map((tk) => searchIndex.find((it) => it.id === tk)).filter(Boolean).slice(0, 5);
+      const big = searchIndex.filter((it) => it.kind === 'stock' && it.s.sp500).sort((a, b) => b.weight - a.weight).filter((it) => !starred.includes(it)).slice(0, 7 - starred.length);
+      return [...starred, ...big];
+    }
+    const qHe = HE_RE.test(q) ? normHe(q) : '';
+    return searchIndex.map((it) => [it, scoreItem(it, q, qHe)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 12).map((x) => x[0]);
+  }
+  function badgesHtml(it) {
+    if (it.kind === 'theme') return '<span class="s-badge theme">Theme</span>';
+    const s = it.s, b = [];
+    b.push(isEtf(s) ? '<span class="s-badge etf">ETF</span>' : '<span class="s-badge">Stock</span>');
+    if (s.il) b.push(`<span class="s-badge il" title="${esc(IL_TABS[s.il])}">🇮🇱</span>`);
+    if (s.added) b.push('<span class="s-badge added">Added</span>');
+    return b.join('');
+  }
+  function openSearch(prefill) {
+    if (!DATA) return;
+    if (searchOpen) { document.getElementById('sInput').focus(); return; }
+    searchOpen = true;
+    const root = document.createElement('div');
+    root.id = 'searchRoot';
+    root.innerHTML = `<div class="search-backdrop" data-sbd><div class="search-panel" role="dialog" aria-modal="true" aria-label="Search stocks, ETFs and themes">
+      <div class="search-input">${SEARCH_ICON}<input id="sInput" type="text" placeholder="Search a ticker, company or theme… (English or עברית)" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="sList" aria-autocomplete="list"><button type="button" class="s-esc" data-sclose aria-label="Close search">Esc</button></div>
+      <div class="s-head" id="sHead"></div>
+      <ul class="search-list" id="sList" role="listbox" aria-label="Results"></ul>
+      <div class="s-status" id="sStatus" role="status" hidden></div>
+      <div class="search-foot"><span class="s-keys"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</span><a href="#/added" data-sgo>➕ Added by you →</a></div>
+    </div></div>`;
+    document.body.appendChild(root);
+    const input = document.getElementById('sInput');
+    const list = document.getElementById('sList');
+    const head = document.getElementById('sHead');
+    const status = document.getElementById('sStatus');
+    let items = [], sel = 0;
+    const draw = () => {
+      const q = input.value;
+      const res = searchResults(q);
+      const tq = q.trim().toUpperCase();
+      items = res.map((it) => ({ type: 'go', it }));
+      const exact = res.some((it) => it.kind !== 'theme' && (it.id === tq));
+      if (tq && looksLikeTicker(tq) && !exact && !stock(tq)) items.push({ type: 'add', tk: tq });
+      head.textContent = q.trim() ? (res.length ? '' : 'No matches') : (watch.length ? 'Your watchlist and the biggest companies' : 'Biggest companies');
+      head.hidden = !head.textContent;
+      sel = Math.min(sel, Math.max(0, items.length - 1));
+      list.innerHTML = items.map((x, i) => {
+        if (x.type === 'add') {
+          const st = addedStatus(x.tk);
+          const pend = addedList().some((a) => a.ticker === x.tk);
+          const sub = st === 'not_found' ? 'requested before, but Yahoo had no data for it' : pend ? 'already requested · waiting for the next hourly update' : 'not on the site yet · added on the next hourly update';
+          return `<li role="option" id="sopt${i}" class="s-item s-add${i === sel ? ' on' : ''}" data-i="${i}" aria-selected="${i === sel}"><span class="s-plus" aria-hidden="true">➕</span><span class="s-name"><b>Add ${esc(x.tk)} to the site</b><small>${esc(sub)}</small></span></li>`;
+        }
+        const it = x.it;
+        if (it.kind === 'theme') {
+          const t = themeSummary(it.id);
+          return `<li role="option" id="sopt${i}" class="s-item${i === sel ? ' on' : ''}" data-i="${i}" aria-selected="${i === sel}"><span class="s-tk s-emoji" aria-hidden="true">${esc(iconFor(it.id))}</span><span class="s-name"><b>${esc(it.id)}</b><small>${t.count} stocks · 1Y avg ${isNum(t.avg1y) ? signed(t.avg1y, 1) : '—'}</small></span><span class="s-badges">${badgesHtml(it)}</span><span class="s-px"></span></li>`;
+        }
+        const s = it.s;
+        return `<li role="option" id="sopt${i}" class="s-item${i === sel ? ' on' : ''}" data-i="${i}" aria-selected="${i === sel}"><span class="s-tk">${esc(s.ticker)}</span><span class="s-name"><b>${esc(s.name)}</b>${s.name_he ? `<small class="he" dir="rtl" lang="he">${esc(s.name_he)}</small>` : `<small>${esc(isEtf(s) ? (s.etf_group || s.category || 'ETF') : (s.sector || ''))}</small>`}</span><span class="s-badges">${badgesHtml(it)}</span><span class="s-px">${pill(s.change_1d)}</span></li>`;
+      }).join('');
+      input.setAttribute('aria-activedescendant', items.length ? 'sopt' + sel : '');
+      status.hidden = true;
+    };
+    const move = (d) => {
+      if (!items.length) return;
+      sel = (sel + d + items.length) % items.length;
+      list.querySelectorAll('.s-item').forEach((li) => { const on = +li.dataset.i === sel; li.classList.toggle('on', on); li.setAttribute('aria-selected', String(on)); });
+      input.setAttribute('aria-activedescendant', 'sopt' + sel);
+      const el = document.getElementById('sopt' + sel); if (el) el.scrollIntoView({ block: 'nearest' });
+    };
+    const choose = async (i) => {
+      const x = items[i];
+      if (!x) return;
+      if (x.type === 'add') {
+        status.hidden = false; status.className = 's-status'; status.textContent = `Requesting ${x.tk}…`;
+        const r = await requestTicker(x.tk);
+        if (!searchOpen) return;
+        status.className = 's-status ' + (r.ok ? 'ok' : 'bad');
+        status.innerHTML = `${esc(r.message)} ${r.ok ? '<a href="#/added" data-sgo>See “Added by you” →</a>' : ''}`;
+        return;
+      }
+      closeSearch();
+      location.hash = x.it.kind === 'theme' ? '#/theme/' + encodeURIComponent(x.it.id) : '#/stock/' + encodeURIComponent(x.it.id);
+    };
+    input.addEventListener('input', () => { sel = 0; draw(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      else if (e.key === 'Enter') { e.preventDefault(); choose(sel); }
+    });
+    list.addEventListener('mousemove', (e) => { const li = e.target.closest('.s-item'); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; move(0); } });
+    list.addEventListener('click', (e) => { const li = e.target.closest('.s-item'); if (li) choose(+li.dataset.i); });
+    root.addEventListener('click', (e) => {
+      if (e.target.matches('[data-sbd]') || e.target.closest('[data-sclose]')) closeSearch();
+      else if (e.target.closest('[data-sgo]')) closeSearch();
+    });
+    if (prefill) input.value = prefill;
+    draw();
+    input.focus();
+    loadRequested();
+  }
+  function closeSearch() {
+    const r = document.getElementById('searchRoot');
+    if (r) r.remove();
+    searchOpen = false;
+  }
+  document.getElementById('searchBtn').addEventListener('click', () => openSearch());
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey) { e.preventDefault(); if (searchOpen) closeSearch(); else openSearch(); return; }
+    if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); openSearch(); }
+  });
+
+  // ---------- Screener ----------
+  const K_SCREENS = 'st.screens.v1';
+  const SC_KEYS = ['type', 'grp', 'peMin', 'peMax', 'divMin', 'capMin', 'd1Min', 'd1Max', 'm1Min', 'm1Max', 'ytdMin', 'ytdMax', 'y1Min', 'y1Max', 'hiMin', 'hiMax', 'loMin', 'loMax', 'erMax', 'ma'];
+  const SC_PRESETS = [
+    { id: 'cheap-div', label: '💵 Cheap & paying dividends', desc: 'Stocks with a P/E between 0 and 15 that yield 3% or more.', rules: { type: 'stock', peMin: '0', peMax: '15', divMin: '3' } },
+    { id: 'near-low', label: '📉 Near 52-week low', desc: 'Stocks trading within 10% of their 52-week low.', rules: { type: 'stock', loMax: '10' } },
+    { id: 'momentum', label: '🚀 Strong momentum', desc: 'Up 25%+ over a year, up over the last month, above the 50-day average and within 10% of the 52-week high.', rules: { type: 'stock', y1Min: '25', m1Min: '0', hiMax: '10', ma: 'above50' } },
+    { id: 'big-steady', label: '🏛️ Big & steady', desc: 'Over $100B in market value, a 1%+ dividend, P/E under 30 and a 1-year move between −10% and +40%.', rules: { type: 'stock', capMin: '1e11', divMin: '1', peMax: '30', y1Min: '-10', y1Max: '40' } },
+    { id: 'cheap-etf', label: '🪙 Low-cost ETFs', desc: 'ETFs with an expense ratio of 0.10% or less and at least $1B in assets.', rules: { type: 'etf', erMax: '0.1', capMin: '1e9' } },
+  ];
+  const MA_OPTS = [['', 'Any'], ['above50', 'Price above 50-day avg'], ['below50', 'Price below 50-day avg'], ['above200', 'Price above 200-day avg'], ['below200', 'Price below 200-day avg'], ['golden', '50-day above 200-day'], ['death', '50-day below 200-day']];
+  const CAP_OPTS = [['', 'Any'], ['3e8', '$300M'], ['1e9', '$1B'], ['1e10', '$10B'], ['5e10', '$50B'], ['1e11', '$100B'], ['5e11', '$500B'], ['1e12', '$1T']];
+  const rulesFromQuery = (query) => { const r = {}; SC_KEYS.forEach((k) => { const v = query.get(k); if (v != null && v !== '') r[k] = v.slice(0, 40); }); return r; };
+  const sameRules = (a, b) => { const ka = Object.keys(a).filter((k) => a[k] !== '' && a[k] != null), kb = Object.keys(b).filter((k) => b[k] !== '' && b[k] != null); return ka.length === kb.length && ka.every((k) => String(a[k]) === String(b[k])); };
+  const savedScreens = () => { const v = store.get(K_SCREENS, []); return Array.isArray(v) ? v.filter((x) => x && x.name && x.rules) : []; };
+  const hasMA = () => Object.values(DATA.stocks).some((s) => isNum(s.sma50));
+  function screenPass(s, r) {
+    const n = (k) => { const v = parseFloat(r[k]); return isNum(v) ? v : null; };
+    const between = (val, lo, hi) => (lo == null && hi == null) || (isNum(val) && (lo == null || val >= lo) && (hi == null || val <= hi));
+    const etf = isEtf(s);
+    if (r.type === 'stock' && etf) return false;
+    if (r.type === 'etf' && !etf) return false;
+    if (r.type === 'israel' && !s.il) return false;
+    if (r.grp) {
+      const i = r.grp.indexOf(':'), kind = r.grp.slice(0, i), v = r.grp.slice(i + 1);
+      if (kind === 'sec' && s.sector !== v) return false;
+      if (kind === 'theme' && !(categories[v] || []).includes(s.ticker)) return false;
+      if (kind === 'etf' && s.etf_group !== v) return false;
+    }
+    if (!between(s.pe, n('peMin'), n('peMax'))) return false;
+    if (n('divMin') != null && !((s.dividend_yield || 0) >= n('divMin'))) return false;
+    if (n('capMin') != null && !(capUsd(s) >= n('capMin'))) return false;
+    if (!between(s.change_1d, n('d1Min'), n('d1Max'))) return false;
+    if (!between(s.return_1m, n('m1Min'), n('m1Max'))) return false;
+    if (!between(s.return_ytd, n('ytdMin'), n('ytdMax'))) return false;
+    if (!between(s.return_1y, n('y1Min'), n('y1Max'))) return false;
+    const offHi = isNum(s.high_52w) && s.high_52w > 0 && isNum(s.price) ? (1 - s.price / s.high_52w) * 100 : null;
+    const offLo = isNum(s.low_52w) && s.low_52w > 0 && isNum(s.price) ? (s.price / s.low_52w - 1) * 100 : null;
+    if (!between(offHi, n('hiMin'), n('hiMax'))) return false;
+    if (!between(offLo, n('loMin'), n('loMax'))) return false;
+    if (n('erMax') != null && !(isNum(s.expense_ratio) && s.expense_ratio <= n('erMax'))) return false;
+    if (r.ma) {
+      const p = s.price, a50 = s.sma50, a200 = s.sma200;
+      const pair = { above50: [p, a50], below50: [p, a50], above200: [p, a200], below200: [p, a200], golden: [a50, a200], death: [a50, a200] }[r.ma];
+      if (!pair || !pair.every(isNum)) return false;
+      const up = r.ma === 'above50' || r.ma === 'above200' || r.ma === 'golden';
+      if (up ? !(pair[0] > pair[1]) : !(pair[0] < pair[1])) return false;
+    }
+    return true;
+  }
+  function viewScreener(query) {
+    setNav('screener');
+    const r = rulesFromQuery(query);
+    const all = Object.values(DATA.stocks);
+    const ma = hasMA();
+    const sectors = [...new Set(all.filter((s) => !isEtf(s) && s.sector).map((s) => s.sector))].sort();
+    const etfG = Object.keys(etfGroups());
+    const active = SC_PRESETS.find((p) => sameRules(p.rules, r));
+    const saved = savedScreens();
+    const activeSaved = !active && saved.find((x) => sameRules(x.rules, r));
+    const etfMode = r.type === 'etf';
+    const table = stockTable('scTable', etfMode ? ETF_COLS : cols('ticker', 'group', 'price', 'change_1d', 'return_1m', 'return_ytd', 'return_1y', 'market_cap', 'pe', 'dividend_yield', 'range', 'spark'), '__screener', { pageSize: 50 });
+    const num = (k, ph, step) => `<input type="number" inputmode="decimal" step="${step || 'any'}" data-k="${k}" placeholder="${ph}" value="${esc(r[k] || '')}" aria-label="${k}">`;
+    const rng = (label, a, b, unit) => `<div class="sc-rule"><span class="sc-lbl">${label}</span><div class="sc-rng">${num(a, 'min')}<span class="muted">to</span>${num(b, 'max')}${unit ? `<span class="muted sc-unit">${unit}</span>` : ''}</div></div>`;
+    const opt = (v, l, cur) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`;
+    $app.innerHTML = `
+      <div class="page-head">
+        <div><h1>Screener</h1><p>Filter all ${all.length} stocks and ETFs with your own rules. Everything runs in your browser; the rules live in the page address, so you can bookmark a screen.</p></div>
+      </div>
+      <div class="sc-presets" aria-label="Presets">
+        ${SC_PRESETS.map((p) => `<button type="button" class="pick-chip${active === p ? ' on' : ''}" data-preset="${p.id}" title="${esc(p.desc)}">${esc(p.label)}</button>`).join('')}
+        ${saved.map((x, i) => `<span class="pick-chip saved${activeSaved === x ? ' on' : ''}"><button type="button" data-saved="${i}" title="Your saved screen">💾 ${esc(x.name)}</button><button type="button" class="sc-del" data-del-saved="${i}" aria-label="Delete saved screen ${esc(x.name)}">×</button></span>`).join('')}
+      </div>
+      ${active ? `<p class="sc-desc muted">${esc(active.desc)}</p>` : ''}
+      <section class="panel sc-panel" id="scPanel" aria-label="Screener rules">
+        <div class="sc-grid">
+          <div class="sc-rule"><span class="sc-lbl">Type</span><div class="seg sc-type" role="radiogroup" aria-label="Type">${[['', 'All'], ['stock', 'Stocks'], ['etf', 'ETFs'], ['israel', 'Israel 🇮🇱']].map(([v, l]) => `<button type="button" role="radio" data-type="${v}" class="${(r.type || '') === v ? 'on' : ''}" aria-checked="${(r.type || '') === v}">${l}</button>`).join('')}</div></div>
+          <div class="sc-rule"><span class="sc-lbl">Sector, theme or ETF group</span><div class="field"><select data-k="grp" aria-label="Sector, theme or ETF group">${opt('', 'Any', r.grp || '')}
+            <optgroup label="Sectors">${sectors.map((x) => opt('sec:' + x, x, r.grp)).join('')}</optgroup>
+            <optgroup label="Themes">${Object.keys(categories).map((x) => opt('theme:' + x, iconFor(x) + ' ' + x, r.grp)).join('')}</optgroup>
+            <optgroup label="ETF groups">${etfG.map((x) => opt('etf:' + x, x, r.grp)).join('')}</optgroup></select></div></div>
+          ${rng('P/E ratio', 'peMin', 'peMax')}
+          <div class="sc-rule"><span class="sc-lbl">Dividend yield at least</span><div class="sc-rng">${num('divMin', 'any', '0.5')}<span class="muted sc-unit">%</span></div></div>
+          <div class="sc-rule"><span class="sc-lbl">Market cap at least <span class="muted">(USD · ETFs: assets)</span></span><div class="field"><select data-k="capMin" aria-label="Minimum market cap">${CAP_OPTS.map(([v, l]) => opt(v, l, r.capMin || '')).join('')}</select></div></div>
+          ${rng('Today (1D)', 'd1Min', 'd1Max', '%')}
+          ${rng('1 month', 'm1Min', 'm1Max', '%')}
+          ${rng('Year to date', 'ytdMin', 'ytdMax', '%')}
+          ${rng('1 year', 'y1Min', 'y1Max', '%')}
+          ${rng('Below 52-week high by', 'hiMin', 'hiMax', '%')}
+          ${rng('Above 52-week low by', 'loMin', 'loMax', '%')}
+          <div class="sc-rule"><span class="sc-lbl">Expense ratio at most <span class="muted">(ETFs)</span></span><div class="sc-rng">${num('erMax', 'any', '0.05')}<span class="muted sc-unit">%</span></div></div>
+          ${ma ? `<div class="sc-rule"><span class="sc-lbl">Moving averages</span><div class="field"><select data-k="ma" aria-label="Moving average rule">${MA_OPTS.map(([v, l]) => opt(v, l, r.ma || '')).join('')}</select></div></div>` : ''}
+        </div>
+        <div class="sc-actions">
+          <button class="btn ghost sm" type="button" id="scReset">Reset</button>
+          <button class="btn sm" type="button" id="scSave">💾 Save screen</button>
+          <button class="btn ghost sm" type="button" id="scCopy">🔗 Copy link</button>
+          <span class="result-count" id="scCount" aria-live="polite"></span>
+        </div>
+      </section>
+      ${table.html}
+      <p class="muted" style="font-size:12.5px;margin-top:10px">Returns are in each stock’s own currency; market cap converts Tel Aviv stocks to dollars at the current rate. A rule skips tickers that don’t have that number (for example, P/E rules leave out ETFs and loss-making companies). ${ma ? 'Moving averages are simple averages of the daily closes.' : ''}</p>`;
+
+    const render = table.mount(() => all.filter((s) => screenPass(s, r)).map((s) => ({ tk: s.ticker, s })), '<div class="empty" style="padding:28px 0">Nothing passes all these rules. Loosen one or two.</div>');
+    const count = () => { const n = render(); document.getElementById('scCount').textContent = `${n.toLocaleString('en-US')} of ${all.length.toLocaleString('en-US')} match`; };
+    count();
+    const commit = (rerender) => {
+      const hash = setQuery('screener', r);
+      if (rerender) { viewScreener(parse(hash).query); return; }
+      count();
+      // a preset chip stays highlighted only while the rules still match it
+      const p = SC_PRESETS.find((x) => sameRules(x.rules, r));
+      document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', !!p && b.dataset.preset === p.id));
+    };
+    let t = null;
+    const panel = document.getElementById('scPanel');
+    panel.addEventListener('input', (e) => {
+      const k = e.target.dataset.k;
+      if (!k) return;
+      r[k] = e.target.value.trim();
+      if (!r[k]) delete r[k];
+      clearTimeout(t); t = setTimeout(() => commit(false), 160);
+    });
+    panel.querySelectorAll('[data-type]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.type) r.type = b.dataset.type; else delete r.type;
+      commit(true); // ETF mode swaps the table columns
+    }));
+    document.getElementById('scReset').addEventListener('click', () => { SC_KEYS.forEach((k) => delete r[k]); commit(true); });
+    document.getElementById('scSave').addEventListener('click', () => {
+      const name = (prompt('Name this screen:', active ? active.label.replace(/^\S+\s/, '') + ' (mine)' : 'My screen') || '').trim().slice(0, 40);
+      if (!name) return;
+      const list = savedScreens().filter((x) => x.name.toLowerCase() !== name.toLowerCase());
+      list.push({ name, rules: Object.assign({}, r) });
+      store.set(K_SCREENS, list.slice(-20));
+      toast(`Saved “${name}” in this browser`);
+      commit(true);
+    });
+    document.getElementById('scCopy').addEventListener('click', () => {
+      const url = location.href;
+      const done = () => toast('Link copied: bookmark or share it');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link:', url));
+      else prompt('Copy this link:', url);
+    });
+    document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+      const p = SC_PRESETS.find((x) => x.id === b.dataset.preset);
+      SC_KEYS.forEach((k) => delete r[k]);
+      if (!(active && active.id === p.id)) Object.assign(r, p.rules);
+      commit(true);
+    }));
+    document.querySelectorAll('[data-saved]').forEach((b) => b.addEventListener('click', () => {
+      const x = savedScreens()[+b.dataset.saved];
+      if (!x) return;
+      SC_KEYS.forEach((k) => delete r[k]);
+      Object.assign(r, rulesFromQuery(new URLSearchParams(x.rules)));
+      commit(true);
+    }));
+    document.querySelectorAll('[data-del-saved]').forEach((b) => b.addEventListener('click', () => {
+      const list = savedScreens();
+      const x = list[+b.dataset.delSaved];
+      if (!x || !confirm(`Delete the saved screen “${x.name}”?`)) return;
+      list.splice(+b.dataset.delSaved, 1);
+      store.set(K_SCREENS, list);
+      commit(true);
+    }));
+  }
+
+  // ---------- Technical summary (for the AI chart analyzer and the chart overlay) ----------
+  function smaSeries(vals, n) {
+    const out = new Array(vals.length).fill(null);
+    let sum = 0;
+    for (let i = 0; i < vals.length; i++) {
+      sum += vals[i];
+      if (i >= n) sum -= vals[i - n];
+      if (i >= n - 1) out[i] = sum / n;
+    }
+    return out;
+  }
+  function rsi14(vals) {
+    const n = 14;
+    if (vals.length <= n) return null;
+    let gain = 0, loss = 0;
+    for (let i = 1; i <= n; i++) { const d = vals[i] - vals[i - 1]; if (d > 0) gain += d; else loss -= d; }
+    gain /= n; loss /= n;
+    for (let i = n + 1; i < vals.length; i++) {
+      const d = vals[i] - vals[i - 1];
+      gain = (gain * (n - 1) + Math.max(d, 0)) / n;
+      loss = (loss * (n - 1) + Math.max(-d, 0)) / n;
+    }
+    return loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  function stdev(a) { if (a.length < 2) return null; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1)); }
+  /** Swing highs/lows near the current price: rough support (below) and resistance (above), up to 2 each. */
+  function swingLevels(v) {
+    const n = v.length, last = v[n - 1];
+    const k = Math.max(2, Math.round(n / 25));
+    const highs = [], lows = [];
+    for (let i = 1; i < n - 1; i++) {
+      const lo = Math.max(0, i - k), hi = Math.min(n - 1, i + k);
+      if (hi - i < Math.min(k, 2)) continue; // a pivot needs a few bars after it
+      const win = v.slice(lo, hi + 1);
+      if (v[i] === Math.max(...win)) highs.push(v[i]);
+      if (v[i] === Math.min(...win)) lows.push(v[i]);
+    }
+    const pickLevels = (arr, above) => {
+      const c = arr.filter((x) => (above ? x > last * 1.003 : x < last * 0.997)).sort((a, b) => (above ? a - b : b - a));
+      const out = [];
+      c.forEach((x) => { if (!out.some((y) => Math.abs(y / x - 1) < 0.015)) out.push(x); });
+      return out.slice(0, 2);
+    };
+    let support = pickLevels(lows, false), resistance = pickLevels(highs, true);
+    const mn = Math.min(...v), mx = Math.max(...v);
+    if (!support.length && mn < last * 0.997) support = [mn];
+    if (!resistance.length && mx > last * 1.003) resistance = [mx];
+    return { support, resistance };
+  }
+  const pctDiff = (a, b) => (isNum(a) && isNum(b) && b ? (a / b - 1) * 100 : null);
+  const rnd2 = (x) => (isNum(x) ? Math.round(x * 100) / 100 : undefined);
+  /** Everything the AI gets: computed here from the detail file, never the whole series. */
+  function techSummary(s, d, range, pts) {
+    const daily = (d.history_1y || []).filter((p) => isNum(p[1]));
+    const dv = daily.map((p) => p[1]);
+    const ser = pts.filter((p) => isNum(p[1]));
+    const v = ser.map((p) => p[1]);
+    if (v.length < 5) return null;
+    const last = v[v.length - 1], first = v[0];
+    const meanLast = (arr, n) => (arr.length >= n ? arr.slice(-n).reduce((a, b) => a + b, 0) / n : null);
+    const sma20 = meanLast(dv, 20), sma50 = meanLast(dv, 50) || s.sma50, sma200 = meanLast(dv, 200) || s.sma200;
+    const s50 = smaSeries(dv, 50);
+    const s50ago = s50.length > 21 ? s50[s50.length - 21] : null;
+    const weekly = range === '5Y';
+    const rets = [];
+    for (let i = 1; i < v.length; i++) if (v[i - 1] > 0) rets.push(Math.log(v[i] / v[i - 1]));
+    const sd = stdev(rets);
+    let peak = v[0], mdd = 0;
+    v.forEach((x) => { peak = Math.max(peak, x); mdd = Math.min(mdd, x / peak - 1); });
+    const lv = swingLevels(v);
+    const step = (v.length - 1) / 29;
+    const closes = v.length > 30 ? Array.from({ length: 30 }, (_, i) => v[Math.round(i * step)]) : v.slice();
+    const stats = {
+      last, first, change_pct: pctDiff(last, first), days: v.length,
+      sma20, sma50, sma200,
+      pct_vs_sma20: pctDiff(last, sma20), pct_vs_sma50: pctDiff(last, sma50), pct_vs_sma200: pctDiff(last, sma200),
+      sma50_slope_pct: pctDiff(s50[s50.length - 1], s50ago),
+      sma_cross: isNum(sma50) && isNum(sma200) ? (sma50 > sma200 ? '50-day average is above the 200-day average' : '50-day average is below the 200-day average') : undefined,
+      rsi14: rsi14(dv.length > 15 ? dv : v),
+      high_52w: s.high_52w, low_52w: s.low_52w,
+      pct_from_52w_high: pctDiff(s.price, s.high_52w), pct_from_52w_low: pctDiff(s.price, s.low_52w),
+      range_high: Math.max(...v), range_low: Math.min(...v),
+      volatility_annual_pct: isNum(sd) ? sd * Math.sqrt(weekly ? 52 : 252) * 100 : null,
+      avg_daily_move_pct: !weekly && rets.length ? (rets.reduce((a, b) => a + Math.abs(b), 0) / rets.length) * 100 : null,
+      max_drawdown_pct: mdd * 100,
+      up_days_pct: rets.length ? (rets.filter((x) => x > 0).length / rets.length) * 100 : null,
+      support: lv.support, resistance: lv.resistance,
+    };
+    Object.keys(stats).forEach((k) => {
+      if (Array.isArray(stats[k])) stats[k] = stats[k].map(rnd2);
+      else if (typeof stats[k] === 'number') stats[k] = rnd2(stats[k]);
+      else if (stats[k] == null) delete stats[k];
+    });
+    // Overlay lines: daily SMAs for 1M/6M/1Y; for 5Y (weekly bars) 10- and 40-week averages (about 50 and 200 days).
+    let ov50 = [], ov200 = [];
+    if (weekly) {
+      const a = smaSeries(v, 10), b = smaSeries(v, 40);
+      ov50 = ser.map((p, i) => [p[0], a[i]]); ov200 = ser.map((p, i) => [p[0], b[i]]);
+    } else {
+      const s200 = smaSeries(dv, 200);
+      const from = ser[0][0];
+      daily.forEach((p, i) => { if (p[0] >= from) { ov50.push([p[0], s50[i]]); ov200.push([p[0], s200[i]]); } });
+    }
+    return {
+      payload: { ticker: s.ticker, name: s.name, type: s.type, range, currency: s.currency || 'USD', from: ser[0][0], to: ser[ser.length - 1][0], stats, closes: closes.map(rnd2) },
+      overlay: { sma50: ov50.filter((p) => isNum(p[1])), sma200: ov200.filter((p) => isNum(p[1])), support: stats.support || [], resistance: stats.resistance || [], weekly },
+    };
+  }
+  const AI_SECTION_ICONS = { Trend: '📈', Momentum: '⚡', 'Key levels': '🎯', 'Volatility & risk': '🌊', 'What to watch': '👀' };
+  const STAT_LABELS = { last: 'Last close', change_pct: 'Change over range %', sma20: '20-day avg', sma50: '50-day avg', sma200: '200-day avg', rsi14: 'RSI (14)', pct_from_52w_high: 'From 52W high %', pct_from_52w_low: 'From 52W low %', volatility_annual_pct: 'Volatility (yearly) %', max_drawdown_pct: 'Max drawdown %', support: 'Support', resistance: 'Resistance' };
+  function aiChartHtml(res, payload) {
+    const st = (payload && payload.stats) || {};
+    const facts = Object.keys(STAT_LABELS).filter((k) => st[k] != null && !(Array.isArray(st[k]) && !st[k].length))
+      .map((k) => `<div><span>${STAT_LABELS[k]}</span><b class="num">${Array.isArray(st[k]) ? st[k].join(' · ') : st[k]}</b></div>`).join('');
+    return `<div class="ai-panel">
+      <div class="ai-head"><span class="ai-title">🤖 AI chart read <span class="muted">· ${esc(res.range)}</span></span><span class="ai-label">${AI_LABEL}</span></div>
+      ${res.summary ? `<p class="ai-summary">${mdInline(esc(res.summary))}</p>` : ''}
+      <div class="ai-grid">${(res.sections || []).map((sec) => `<div class="ai-card"><h5><span aria-hidden="true">${AI_SECTION_ICONS[sec.title] || '•'}</span> ${esc(sec.title)}</h5>${mdToHtml(sec.body)}</div>`).join('')}</div>
+      <details class="ai-facts"><summary>Numbers the AI was given</summary><div class="ai-facts-grid">${facts}</div></details>
+      <div class="ai-foot muted">${esc(res.model || '')}${res.generated_at ? ' · ' + esc(fmtWhen(res.generated_at)) : ''} · uses only the numbers above, computed from the price history</div>
+    </div>`;
+  }
+
+  // ---------- The Value Coach (chat) ----------
+  const K_CHAT = 'st.coach.v1';
+  const COACH_STARTERS = ['Would a value investor like this company?', 'What’s this company’s moat?', 'Explain P/E like I’m 12', 'What should I check before buying?'];
+  const COACH_STARTERS_GENERAL = ['What is value investing?', 'What’s a moat?', 'Explain P/E like I’m 12', 'What is a margin of safety?'];
+  const COACH_STARTERS_THEME = ['Which of these looks most like a value stock?', 'Which companies here might have a moat?', 'Explain P/E like I’m 12', 'What should I check before buying?'];
+  const coach = { open: false, busy: false, ctrl: null, msgs: (() => { const v = sess.get(K_CHAT, []); return Array.isArray(v) ? v.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').map((m) => (m.pending ? Object.assign(m, { pending: false, error: m.content ? null : 'Interrupted. Please ask again.' }) : m)) : []; })() };
+  const saveChat = () => sess.set(K_CHAT, coach.msgs.slice(-40));
+
+  function stockCtx(tk) {
+    const s = stock(tk), d = detailData.get(tk) || {};
+    const x = insightFor(tk, s, d);
+    const etf = isEtf(s);
+    const does = [x.does, d.summary && d.summary !== x.does ? d.summary : null].filter(Boolean).join(' ');
+    return {
+      kind: 'stock', ticker: tk, name: s.name, type: s.type, exchange: d.exchange, currency: s.currency, sector: s.sector, industry: s.industry,
+      price: s.price, change_1d_pct: s.change_1d, return_1m_pct: s.return_1m, return_ytd_pct: s.return_ytd, return_1y_pct: s.return_1y, return_5y_pct: d.return_5y,
+      pe_ttm: s.pe, forward_pe: d.forward_pe, dividend_yield_pct: s.dividend_yield, market_cap_usd: etf ? undefined : capUsd(s), beta: d.beta,
+      high_52w: s.high_52w, low_52w: s.low_52w, expense_ratio_pct: s.expense_ratio, aum_usd: s.aum, etf_category: s.category,
+      sector_median_pe: !etf && s.sp500 && s.sector ? sectorMedianPe(s.sector) : undefined, employees: d.employees, in_sp500: !!s.sp500,
+      themes: themesOf(tk).join(', ') || undefined, what_it_does: does ? does.slice(0, 700) : undefined, strength: x.good || undefined, risk: x.bad || undefined, as_of: s.last_close_date,
+    };
+  }
+  function themeCtx(name) {
+    const members = (categories[name] || []).map(stock).filter(Boolean);
+    return {
+      kind: 'theme', name, count: (categories[name] || []).length,
+      avg_change_1d_pct: avg(members.map((s) => s.change_1d)), avg_return_1y_pct: avg(members.map((s) => s.return_1y)), avg_return_ytd_pct: avg(members.map((s) => s.return_ytd)),
+      members: members.slice().sort((a, b) => (capUsd(b) || 0) - (capUsd(a) || 0)).slice(0, 20)
+        .map((s) => ({ ticker: s.ticker, name: s.name, return_1y_pct: s.return_1y, pe_ttm: s.pe, dividend_yield_pct: s.dividend_yield })),
+      as_of: DATA.updated_at,
+    };
+  }
+  /** What the coach is "looking at": the open stock, else the theme page (or explore theme) under it. */
+  function coachContext() {
+    if (!DATA) return null;
+    if (modalTk && stock(modalTk)) return { kind: 'stock', label: modalTk, title: stock(modalTk).name, get: () => stockCtx(modalTk) };
+    const { view, arg, query } = parse(baseRoute);
+    let theme = null;
+    if (view === 'theme' && categories[arg]) theme = arg;
+    else if (view === 'explore') { const n = query.get('theme') || store.get(K_EXPLORE, null); if (n && categories[n]) theme = n; }
+    if (theme) return { kind: 'theme', label: theme, title: theme + ' theme', get: () => themeCtx(theme) };
+    return null;
+  }
+
+  function mountCoach() {
+    const fab = document.createElement('button');
+    fab.className = 'coach-fab'; fab.id = 'coachFab'; fab.type = 'button';
+    fab.setAttribute('aria-label', 'Open The Value Coach, an AI chat inspired by Warren Buffett’s investing ideas');
+    fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-controls', 'coach');
+    fab.innerHTML = '<span class="fab-hat" aria-hidden="true">🎩</span><span class="fab-label">Value Coach</span>';
+    const panel = document.createElement('section');
+    panel.className = 'coach'; panel.id = 'coach'; panel.hidden = true;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', 'coachTitle');
+    panel.innerHTML = `
+      <header class="coach-head">
+        <span class="coach-avatar" aria-hidden="true">🎩</span>
+        <div class="coach-id"><h2 id="coachTitle">The Value Coach</h2><p>An AI inspired by Warren Buffett’s investing ideas. It is not Warren Buffett. Educational only, not financial advice.</p></div>
+        <button class="icon-btn coach-ib" type="button" id="coachClear" title="Clear chat" aria-label="Clear chat"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+        <button class="icon-btn coach-ib" type="button" id="coachClose" aria-label="Close chat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="coach-ctx" id="coachCtx"></div>
+      <div class="coach-log" id="coachLog"></div>
+      <form class="coach-form" id="coachForm" autocomplete="off">
+        <textarea id="coachInput" rows="1" maxlength="1500" placeholder="Ask the coach about value investing…" aria-label="Your question"></textarea>
+        <button class="btn primary coach-send" type="submit" id="coachSend" aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>`;
+    document.body.append(fab, panel);
+    fab.addEventListener('click', () => (coach.open ? closeCoach() : openCoach()));
+    document.getElementById('coachClose').addEventListener('click', closeCoach);
+    document.getElementById('coachClear').addEventListener('click', () => {
+      if (coach.ctrl) coach.ctrl.abort();
+      coach.msgs = []; coach.busy = false; sess.del(K_CHAT); renderCoach();
+      document.getElementById('coachInput').focus();
+    });
+    const input = document.getElementById('coachInput');
+    const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(120, input.scrollHeight) + 'px'; };
+    input.addEventListener('input', grow);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById('coachForm').requestSubmit(); } });
+    document.getElementById('coachForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q || coach.busy) return;
+      input.value = ''; grow();
+      sendCoach(q);
+    });
+    document.getElementById('coachLog').addEventListener('click', (e) => {
+      const st = e.target.closest('[data-starter]');
+      if (st) { sendCoach(st.dataset.starter); return; }
+      if (e.target.closest('[data-retry]')) retryCoach();
+    });
+  }
+  function openCoach() {
+    coach.open = true;
+    const p = document.getElementById('coach');
+    p.hidden = false;
+    document.getElementById('coachFab').setAttribute('aria-expanded', 'true');
+    document.body.classList.add('coach-open');
+    renderCoach();
+    if (!matchMedia('(pointer: coarse)').matches) document.getElementById('coachInput').focus();
+  }
+  function closeCoach() {
+    coach.open = false;
+    document.getElementById('coach').hidden = true;
+    document.getElementById('coachFab').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('coach-open');
+  }
+  function updateCoachCtx() {
+    const el = document.getElementById('coachCtx');
+    if (!el || !coach.open) return;
+    const c = coachContext();
+    el.innerHTML = c ? `<span class="ctx-chip" title="${esc(c.title)}"><span class="ctx-dot" aria-hidden="true"></span>Talking about: <b>${esc(c.label)}</b></span><span class="muted ctx-hint">uses the ${c.kind === 'stock' ? 'stock' : 'theme'} you have open</span>`
+      : '<span class="ctx-chip off">General chat</span><span class="muted ctx-hint">open a stock or theme to talk about it</span>';
+    const starters = document.getElementById('coachStarters');
+    if (starters) starters.innerHTML = startersHtml(c);
+  }
+  const startersHtml = (c) => (c ? (c.kind === 'theme' ? COACH_STARTERS_THEME : COACH_STARTERS) : COACH_STARTERS_GENERAL).map((q) => `<button type="button" class="starter" data-starter="${esc(q)}">${esc(q)}</button>`).join('');
+  function bubbleHtml(m, i) {
+    if (m.role === 'user') return `<div class="msg user" data-mi="${i}"><div class="bubble">${esc(m.content)}</div>${m.about ? `<div class="msg-meta">about ${esc(m.about)}</div>` : ''}</div>`;
+    const body = m.content ? mdToHtml(m.content) : m.pending ? '<span class="typing" aria-label="The coach is typing"><i></i><i></i><i></i></span>' : '';
+    const err = m.error ? `<div class="msg-err" role="alert"><span>${esc(m.error)}</span><button type="button" class="btn sm ghost" data-retry>Try again</button></div>` : '';
+    return `<div class="msg bot${m.pending ? ' pending' : ''}" data-mi="${i}"><span class="msg-av" aria-hidden="true">🎩</span><div class="msg-col">${body ? `<div class="bubble md">${body}</div>` : ''}${err}</div></div>`;
+  }
+  function renderCoach() {
+    if (!coach.open) return;
+    const log = document.getElementById('coachLog');
+    const intro = `<div class="msg bot intro"><span class="msg-av" aria-hidden="true">🎩</span><div class="msg-col"><div class="bubble md"><p>Howdy! I’m <b>The Value Coach</b>, an AI that explains investing the way value investors like Warren Buffett think about it: moats, margin of safety, staying inside your circle of competence, and owning good businesses for the long haul.</p><p class="muted" style="font-size:12.5px">I’m an AI, not the real Mr. Buffett, and nothing here is personal financial advice.</p></div></div></div>`;
+    log.innerHTML = intro + coach.msgs.map(bubbleHtml).join('') + (coach.msgs.length ? '' : '<div class="starters" id="coachStarters"></div>');
+    updateCoachCtx();
+    document.getElementById('coachSend').disabled = coach.busy;
+    log.scrollTop = log.scrollHeight;
+  }
+  let coachRaf = 0;
+  function paintLast() {
+    if (coachRaf) return;
+    coachRaf = requestAnimationFrame(() => {
+      coachRaf = 0;
+      if (!coach.open) return;
+      const log = document.getElementById('coachLog');
+      const i = coach.msgs.length - 1;
+      const el = log.querySelector(`[data-mi="${i}"]`);
+      const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+      if (el) el.outerHTML = bubbleHtml(coach.msgs[i], i); else renderCoach();
+      if (near) log.scrollTop = log.scrollHeight;
+    });
+  }
+  async function readSse(res, onText) {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, i); buf = buf.slice(i + 2);
+        for (const line of block.split('\n')) {
+          if (!line.startsWith('data:')) continue;
+          let j;
+          try { j = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          if (j.error) throw aiErr(j.error, j.message || 'The answer was cut off. Please try again.');
+          if (j.t) onText(j.t);
+        }
+      }
+    }
+  }
+  async function sendCoach(text) {
+    if (coach.busy) return;
+    text = String(text).trim().slice(0, 1500);
+    if (!text) return;
+    const c = coachContext();
+    coach.msgs.push({ role: 'user', content: text, about: c ? c.label : null });
+    const bot = { role: 'assistant', content: '', pending: true };
+    coach.msgs.push(bot);
+    coach.busy = true;
+    saveChat(); renderCoach();
+    const ctrl = new AbortController();
+    coach.ctrl = ctrl;
+    try {
+      const history = coach.msgs.filter((m) => m !== bot && !m.error && m.content).slice(-10).map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }));
+      const res = await aiPost('/chat', { messages: history, context: c ? c.get() : null, stream: true }, ctrl.signal);
+      if ((res.headers.get('Content-Type') || '').includes('text/event-stream')) await readSse(res, (t) => { bot.content += t; paintLast(); });
+      else { const j = await res.json(); bot.content = j.reply || ''; }
+      if (!bot.content.trim()) throw aiErr('empty', 'The coach went quiet. Please try again.');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      bot.error = (e && e.message) || 'Something went wrong. Please try again.';
+    } finally {
+      if (coach.ctrl === ctrl) { coach.ctrl = null; coach.busy = false; }
+    }
+    bot.pending = false;
+    if (!coach.msgs.includes(bot)) return; // cleared meanwhile
+    saveChat(); renderCoach();
+  }
+  function retryCoach() {
+    if (coach.busy) return;
+    // drop the failed answer and re-ask the last question
+    let i = coach.msgs.length - 1;
+    if (i >= 0 && coach.msgs[i].role === 'assistant' && coach.msgs[i].error) coach.msgs.splice(i, 1);
+    i = coach.msgs.length - 1;
+    if (i < 0 || coach.msgs[i].role !== 'user') { renderCoach(); return; }
+    const q = coach.msgs.splice(i, 1)[0].content;
+    sendCoach(q);
+  }
+  window.addEventListener('online', () => { if (coach.open) renderCoach(); });
+
   // ---------- Router ----------
   function parse(hash) {
     const raw = (hash || '#/').replace(/^#\/?/, '');
@@ -1484,6 +2373,8 @@
     else if (view === 'edit') viewEditor();
     else if (view === 'watchlist') viewWatchlist();
     else if (view === 'leaderboard') viewLeaderboard();
+    else if (view === 'screener') viewScreener(query);
+    else if (view === 'added') viewAdded();
     else viewHome();
   }
   let renderedBase = null;
@@ -1494,17 +2385,24 @@
       if (renderedBase === null) { renderBase(baseRoute); renderedBase = baseRoute; }
       viewStock(arg.toUpperCase());
       document.title = `${arg.toUpperCase()} · Stock Themes`;
+      updateCoachCtx();
       return;
     }
     closeModal();
     document.querySelectorAll('.toast').forEach((t) => t.remove());
     baseRoute = hash;
     if (renderedBase !== hash) { renderBase(hash); renderedBase = hash; window.scrollTo(0, 0); }
-    const titles = { edit: 'My themes', watchlist: 'Watchlist', leaderboard: 'Leaderboard', all: query.get('sector') || 'All stocks', etfs: query.get('cat') || 'ETFs', explore: 'Explore', israel: 'Israel' };
+    const titles = { edit: 'My themes', watchlist: 'Watchlist', leaderboard: 'Leaderboard', all: query.get('sector') || 'All stocks', etfs: query.get('cat') || 'ETFs', explore: 'Explore', israel: 'Israel', screener: 'Screener', added: 'Added by you' };
     document.title = view === 'theme' ? `${arg} · Stock Themes` : titles[view] ? `${titles[view]} · Stock Themes` : 'Stock Themes';
+    updateCoachCtx();
   }
   window.addEventListener('hashchange', () => { navigatedInApp = true; route(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $modal.firstChild) leaveModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (searchOpen) { closeSearch(); return; }
+    if (coach.open && (document.getElementById('coach').contains(e.target) || !$modal.firstChild)) { closeCoach(); document.getElementById('coachFab').focus(); return; }
+    if ($modal.firstChild) leaveModal();
+  });
 
   // ---------- Light/dark toggle ----------
   document.getElementById('themeToggle').addEventListener('click', () => {
@@ -1521,6 +2419,7 @@
   });
 
   // ---------- Boot ----------
+  mountCoach();
   fetch('data/summary.json', { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then((json) => {
@@ -1529,6 +2428,7 @@
       updateWatchCount();
       document.getElementById('updated').textContent = 'Last updated ' + fmtWhen(DATA.updated_at);
       route();
+      if (coach.open) renderCoach();
     })
     .catch((err) => {
       $app.innerHTML = `<div class="empty"><h2>Couldn’t load data</h2><p>${esc(err.message)}. Run <code>python3 scripts/fetch_data.py</code>, then serve the <code>site/</code> folder with <code>python3 -m http.server</code>.</p></div>`;

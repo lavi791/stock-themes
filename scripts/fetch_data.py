@@ -21,13 +21,21 @@ Output:
   site/data/fundamentals.json    the fundamentals/news cache (committed so the next run can reuse it)
 
 A ticker whose newest close is older than STALE_DAYS counts as failed (delisted / taken private).
+Added by you: tickers people asked for on the site (the Worker's /requested-tickers list, REQUESTED_TICKERS_URL)
+plus extra_tickers.json are added to the universe as the "Added by you" group. Tickers Yahoo has no data for are
+listed in summary.json's "added" list with status "not_found". If the Worker can't be reached the run goes on
+without them.
+
 Usage: python3 scripts/fetch_data.py [--max-refresh N] [--skip-fundamentals]
 """
 import argparse
 import json
 import logging
 import math
+import os
+import re
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -39,6 +47,14 @@ CATEGORIES = ROOT / "categories.json"
 SP500 = ROOT / "sp500.json"
 ETFS = ROOT / "etfs.json"
 ISRAEL = ROOT / "israel.json"
+EXTRA = ROOT / "extra_tickers.json"
+# Tickers requested on the site ("Add TICKER to the site"), served by the Cloudflare Worker in worker/.
+# Set REQUESTED_TICKERS_URL="" to skip it.
+REQUESTED_URL = os.environ.get("REQUESTED_TICKERS_URL",
+                               "https://stock-themes-ai.barberpro-nj.workers.dev/requested-tickers")
+REQUESTED_TIMEOUT = 10  # seconds
+REQUESTED_MAX = 300
+ADDED_TICKER_RE = re.compile(r"^(?:[A-Z]{1,5}(?:-[A-Z]{1,2})?|[A-Z0-9]{1,8}\.TA)$")
 DATA = ROOT / "site" / "data"
 SUMMARY = DATA / "summary.json"
 FUNDAMENTALS = DATA / "fundamentals.json"
@@ -152,6 +168,38 @@ def parse_news(raw):
     return out
 
 
+# ---------------------------------------------------------------- added tickers
+def load_added():
+    """Requested tickers from the Worker + extra_tickers.json -> {ticker: {"added_at", "source"}}. Never raises."""
+    out = {}
+    if EXTRA.exists():
+        try:
+            raw = json.loads(EXTRA.read_text())
+            items = raw.get("tickers", []) if isinstance(raw, dict) else raw
+            for t in items:
+                tk = str(t.get("ticker") if isinstance(t, dict) else t).strip().upper()
+                if len(tk) <= 12 and ADDED_TICKER_RE.match(tk):
+                    out.setdefault(tk, {"added_at": None, "source": "file"})
+        except Exception as e:  # noqa: BLE001
+            log.warning("extra_tickers.json unreadable (%s), ignoring it", e)
+    if REQUESTED_URL:
+        try:
+            req = urllib.request.Request(REQUESTED_URL, headers={"Accept": "application/json",
+                                                                  "User-Agent": "stock-themes-fetch/1.0"})
+            with urllib.request.urlopen(req, timeout=REQUESTED_TIMEOUT) as r:
+                data = json.loads(r.read(1_000_000).decode("utf-8"))
+            n = 0
+            for t in (data.get("tickers") or [])[:REQUESTED_MAX]:
+                tk = str((t or {}).get("ticker", "")).strip().upper()
+                if len(tk) <= 12 and ADDED_TICKER_RE.match(tk) and tk not in out:
+                    out[tk] = {"added_at": t.get("added_at"), "source": "request"}
+                    n += 1
+            log.info("requested tickers: %d from %s", n, REQUESTED_URL)
+        except Exception as e:  # noqa: BLE001
+            log.warning("requested tickers unavailable (%s), continuing without them", e)
+    return out
+
+
 # ---------------------------------------------------------------- prices
 def download_prices(tickers):
     """Return {ticker: DataFrame[Close, High, Low]} (tz-naive, NaN rows dropped) for tickers with usable data."""
@@ -231,6 +279,9 @@ def price_metrics(tk, df):
         "low_52w": rpx(one_year["Low"].min() if one_year["Low"].notna().any() else one_year["Close"].min()),
         "high_52w": rpx(one_year["High"].max() if one_year["High"].notna().any() else one_year["Close"].max()),
         "last_close_date": last_ts.strftime("%Y-%m-%d"),
+        # simple moving averages of the daily closes (the screener's "above/below the 50/200-day average")
+        "sma50": rpx(close.iloc[-50:].mean()) if len(close) >= 50 else None,
+        "sma200": rpx(close.iloc[-200:].mean()) if len(close) >= 200 else None,
         "_close_1y": one_year["Close"],
         "_weekly": weekly,
     }
@@ -386,9 +437,10 @@ def main():
     for name, tks in categories.items():
         for tk in tks:
             themes_of.setdefault(tk.upper(), []).append(name)
-    universe = list(dict.fromkeys(theme_tks + list(sp500) + list(etf_of) + list(israel) + [BENCHMARK]))
-    log.info("universe: %d tickers (%d S&P 500, %d theme, %d ETF, %d Israel)", len(universe), len(sp500),
-             len(theme_tks), len(etf_of), len(israel))
+    added = load_added()
+    universe = list(dict.fromkeys(theme_tks + list(sp500) + list(etf_of) + list(israel) + [BENCHMARK] + list(added)))
+    log.info("universe: %d tickers (%d S&P 500, %d theme, %d ETF, %d Israel, %d added by you)", len(universe),
+             len(sp500), len(theme_tks), len(etf_of), len(israel), len(added))
 
     cache = json.loads(FUNDAMENTALS.read_text()) if FUNDAMENTALS.exists() else {}
 
@@ -400,7 +452,9 @@ def main():
         fx["ILS"] = round(float(ils.iloc[-1].iloc[0] if hasattr(ils.iloc[-1], "iloc") else ils.iloc[-1]), 4)
     except Exception as e:  # noqa: BLE001
         log.warning("USD/ILS rate failed: %s", e)
-    raw_ccy = {tk: (israel.get(tk, {}).get("currency") or cache.get(tk, {}).get("currency") or "USD") for tk in universe}
+    # .TA lines are quoted in agorot even before their first fundamentals fetch (e.g. a newly added ticker)
+    raw_ccy = {tk: (israel.get(tk, {}).get("currency") or cache.get(tk, {}).get("currency")
+                    or ("ILA" if tk.endswith(".TA") else "USD")) for tk in universe}
     metrics, failed = {}, []
     for tk in universe:
         if tk not in frames:
@@ -447,7 +501,7 @@ def main():
             "name": (il and il.get("name")) or f.get("name") or (sp and sp["name"]) or tk,
             "price": price, "currency": ccy,
             **{k: m[k] for k in ("change_1d", "return_1m", "return_ytd", "return_1y", "low_52w", "high_52w",
-                                 "last_close_date")},
+                                 "last_close_date", "sma50", "sma200")},
             "dividend_yield": f.get("dividend_yield"),
             "spark": spark,
         }
@@ -472,6 +526,8 @@ def main():
                           "ta_index": il.get("index"), "dual": il.get("dual_listed_with")})
         if tk in themes_of:
             d["themes"] = themes_of[tk]
+        if tk in added:
+            d["added"] = True
         stocks[tk] = {k: v for k, v in d.items() if v is not None}
         details[tk] = {k: v for k, v in {
             "ticker": tk,
@@ -518,6 +574,9 @@ def main():
         "fx": fx,
         "stocks": stocks,
         "failed": failed,
+        # "Added by you": requested on the site or listed in extra_tickers.json
+        "added": [{"ticker": tk, "added_at": a["added_at"], "source": a["source"],
+                   "status": "live" if tk in stocks else "not_found"} for tk, a in added.items()],
     }
     DETAIL_DIR.mkdir(parents=True, exist_ok=True)
     SUMMARY.write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))

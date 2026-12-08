@@ -13,9 +13,11 @@ categories.json            theme -> list of tickers (the source of truth for the
 sp500.json                 S&P 500 constituents: ticker (Yahoo format), name, GICS sector, GICS sub-industry
 etfs.json                  hand-curated ETF groups -> tickers
 israel.json                Tel Aviv (.TA, TA-35/TA-90 index tag, Hebrew name) and US-listed Israeli stocks
+extra_tickers.json         extra tickers to always fetch, shown under "Added by you" (fallback for site requests)
 insights.json              "what it does / good / risk" lines for theme stocks (copied to site/data/insights.json)
 scripts/update_sp500.py    refreshes sp500.json from Wikipedia (run by hand)
 scripts/fetch_data.py      fetches prices + fundamentals and writes site/data/
+worker/                    Cloudflare Worker (Workers AI): chart analysis, the Value Coach chat, ticker requests
 site/                      the static site (index.html, app.js, styles.css, data/)
 site/data/summary.json     every ticker's table fields + a 60-point 1Y sparkline, themes, SPY (the page loads this)
 site/data/stocks/<T>.json  per-ticker detail: 1Y daily + 5Y weekly closes, description, news, ETF holdings (lazy)
@@ -32,7 +34,16 @@ python3 scripts/fetch_data.py --max-refresh 0 # prices + news, fundamentals only
 python3 scripts/update_sp500.py               # now and then, when the S&P 500 changes; then run fetch_data.py
 ```
 
-The fetch covers the S&P 500 + every theme ticker + the ETF list + israel.json (about 980 unique tickers):
+The fetch covers the S&P 500 + every theme ticker + the ETF list + israel.json (about 980 unique tickers), plus
+the tickers people asked for on the site:
+
+- **Added by you**: `fetch_data.py` reads the requested tickers from the Worker
+  (`https://stock-themes-ai.barberpro-nj.workers.dev/requested-tickers`, override with the `REQUESTED_TICKERS_URL`
+  environment variable, `""` turns it off; 10 s timeout, and if it fails the run just goes on without them) and
+  the committed `extra_tickers.json` (`{"tickers": ["SOFI", "TEVA.TA"]}`). They join the universe like any other
+  ticker, so yfinance validates them: tickers with data get `"added": true` in summary.json; the rest are listed in
+  summary.json's `added` array with `"status": "not_found"` and show as "Not found on Yahoo". A new .TA ticker is
+  treated as agorot from its first run.
 
 - **Prices** come from batched `yf.download(..., group_by="ticker", threads=True)` calls, 100 tickers per call,
   5 years of daily bars, with up to two retry passes for tickers that came back empty. A ticker whose newest close
@@ -73,7 +84,8 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. (Opening `index.html` directly from disk won't work, because the page
 loads `data/summary.json` with `fetch`.) Routes are hash-based: `#/theme/Gaming`, `#/explore?theme=Food`,
-`#/all?sector=Health%20Care`, `#/etfs?cat=Bonds`, `#/israel?tab=us`, `#/stock/NKE`, `#/leaderboard`, `#/watchlist`, `#/edit`.
+`#/all?sector=Health%20Care`, `#/etfs?cat=Bonds`, `#/israel?tab=us`, `#/stock/NKE`, `#/leaderboard`, `#/watchlist`, `#/edit`,
+`#/screener?type=stock&peMax=15&divMin=3`, `#/added`.
 
 ## Pages
 
@@ -115,6 +127,31 @@ the selected tab, index and sector. The detail view has
   tickers appear here in the same sortable table. Stars are saved in this browser's localStorage only
   (`st.watchlist.v1`).
 - **My themes**: the browser-side theme editor (below).
+- **Search** (header button, or press `/` or Ctrl+K anywhere): instant, typo-tolerant search over every ticker,
+  English name, Hebrew name (`name_he`) and theme, with Stock / ETF / 🇮🇱 / Theme badges. Arrow keys + Enter open
+  the detail. When a ticker-like query isn't on the site, "➕ Add TICKER to the site" sends it to the Worker's
+  request list; it appears after the next hourly refresh (the workflow runs Monday to Friday, 06:35–21:35 UTC).
+- **Added by you** (`#/added`, linked from All stocks and the search box): every requested ticker with its status
+  (on the site / waiting for the next update / not found on Yahoo), the live ones in the usual table, and an add form.
+  Added stocks also show up in All stocks.
+- **Screener** (`#/screener`): rules over every ticker in summary.json, applied in the browser: type (stocks, ETFs,
+  Israel), sector / theme / ETF group, P/E range, minimum dividend yield, minimum market cap in dollars (ILS
+  converted; ETFs use assets), 1D/1M/YTD/1Y return ranges, distance below the 52-week high and above the 52-week low,
+  maximum expense ratio, and price vs the 50/200-day moving averages (`sma50`/`sma200` in summary.json). Presets:
+  Cheap & paying dividends, Near 52-week low, Strong momentum, Big & steady, Low-cost ETFs. The rules live in the URL
+  (bookmark or "Copy link"); "Save screen" keeps named screens in localStorage (`st.screens.v1`).
+- **🤖 Analyze chart with AI** (stock detail): the browser computes a compact technical summary for the selected
+  range from the detail file (last price, change, 20/50/200-day averages and where the price sits, RSI(14), 52-week
+  distance, volatility, max drawdown, swing highs/lows as rough support/resistance, ~30 sampled closes) and the
+  Worker turns it into a beginner-level read in sections (Trend, Momentum, Key levels, Volatility & risk, What to
+  watch, a one-line summary). Results are cached per ticker + range + close date in sessionStorage. The
+  "Averages & levels" toggle draws the 50/200-day averages (10/40-week on 5Y) and the support/resistance lines on the
+  chart. The 200-day line only starts about 200 trading days into the one-year history.
+- **🎩 The Value Coach** (floating button on every page): a chat persona, an AI inspired by Warren Buffett's
+  investing ideas (it says it is an AI, not him, and not financial advice). It uses the open stock or theme as
+  context ("Talking about: NKE"), has starter questions, streams its answers, renders Markdown safely (HTML is
+  escaped first), keeps the conversation in sessionStorage (`st.coach.v1`, clear button in the header) and shows
+  friendly messages for rate limits and offline. Full screen on phones.
 
 ## Add or change themes
 
@@ -148,3 +185,53 @@ the emoji you pick there (in localStorage). Other themes get a chart icon.
   to the GICS name (Technology -> Information Technology, Healthcare -> Health Care, and so on).
 - Charts use TradingView Lightweight Charts 4.2.0 from cdn.jsdelivr.net, and the Inter font comes from
   Google Fonts. Offline, the charts fall back to simple SVG lines.
+
+## AI backend (Cloudflare Worker)
+
+`worker/` is a Cloudflare Worker, `stock-themes-ai`, live at **https://stock-themes-ai.barberpro-nj.workers.dev**.
+The site's base URL is the `AI_BASE` constant at the top of the AI section in `site/app.js`. No secrets are needed.
+
+| Endpoint | What it does |
+| --- | --- |
+| `POST /analyze-chart` | `{ticker, name, range, currency, from, to, stats, closes}` → `{sections: [{title, body}], summary, markdown, model}` |
+| `POST /chat` | `{messages: [{role, content}], context, stream}` → Server-Sent Events (`data: {"t": "..."}` … `data: {"done": true}`), or JSON `{reply}` with `stream: false` |
+| `POST /request-ticker` | `{ticker}` → validates (`^[A-Z]{1,5}(-[A-Z]{1,2})?$` or `^[A-Z0-9]{1,8}\.TA$`, 12 chars max) and stores it in KV |
+| `GET /requested-tickers` | the requested list, public JSON (read by `fetch_data.py`) |
+| `GET /health` | model, limits and today's usage |
+
+**Model**: `@cf/google/gemma-4-26b-a4b-it` (Gemma 4, 26B mixture-of-experts with ~4B active, thinking turned off
+with `chat_template_kwargs.enable_thinking: false`). It writes the warmest, clearest answers of the free models
+tested (Llama 3.3 70B, Llama 4 Scout, Mistral Small 3.1, gpt-oss-120b) and is the cheapest: $0.10/M input and
+$0.30/M output tokens, i.e. about 9 neurons per 1,000 input and 27 per 1,000 output tokens. A chart analysis uses
+about 9–16 neurons, a chat answer about 10–25 (Llama 3.3 70B would be ~35–140). If Gemma errors, the Worker retries
+once with `@cf/meta/llama-4-scout-17b-16e-instruct`.
+
+**Limits** (the Workers AI free allowance is 10,000 neurons a day):
+
+- CORS and an Origin check: POSTs are answered only for `https://lavi791.github.io` (the `ALLOWED_ORIGINS` var)
+  and `http://localhost:*` / `http://127.0.0.1:*` for testing; other origins (or none) get 403. GETs are public.
+- Per IP: 30 AI calls an hour and 120 a day, plus a burst limit of 8 a minute (Rate Limiting binding, approximate).
+- Global: AI calls stop for the day at an estimated 8,500 neurons or 600 calls, whichever comes first (resets at
+  midnight UTC). The estimate charges each call for its input size plus the full `max_tokens`, so it runs above
+  real use (30 estimated vs ~10–25 real): in practice that's 280–400 AI calls a day before the cap, plenty for one person chatting a lot.
+- Counters live in one Durable Object (`UsageCounter`, SQLite, free plan) so they are exact; KV only holds the
+  requested-ticker list (KV reads can be a minute stale and the free plan allows 1,000 KV writes a day). IPs are
+  stored only as hashes.
+- Input caps: 24 KB body, chat messages 1,500 characters, the last 10 messages (9,000 characters) of history,
+  700 output tokens for chat and 800 for chart analysis. Requested tickers: 300 max, 10 new ones per IP per hour.
+- Limits can be changed without editing code: `wrangler deploy --var AI_PER_IP_HOUR:60` (also `AI_PER_IP_DAY`,
+  `DAILY_NEURONS`, `DAILY_CALLS`).
+
+**Redeploy** (wrangler 4):
+
+```
+cd worker
+wrangler deploy                      # uses wrangler.toml: account, AI binding, KV namespace, Durable Object
+wrangler tail                        # live logs
+wrangler kv key get --remote --namespace-id 707c6848b5f146b1a0aa68815d1db22d requested-tickers   # the request list
+wrangler kv key delete --remote --namespace-id 707c6848b5f146b1a0aa68815d1db22d requested-tickers # clear it
+```
+
+Set up from scratch on another account: `wrangler kv namespace create stock-themes-ai`, put its id and your
+`account_id` in `worker/wrangler.toml`, `wrangler deploy`, then update `AI_BASE` in `site/app.js`,
+`REQUESTED_TICKERS_URL` in `scripts/fetch_data.py` and `ALLOWED_ORIGINS` if the site moves.

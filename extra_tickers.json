@@ -1,0 +1,4 @@
+{
+  "_note": "Tickers to always fetch, shown under \"Added by you\" (a fallback for the requests made on the site). Example: [\"SOFI\", \"BRK-B\", \"TEVA.TA\"]",
+  "tickers": []
+}
