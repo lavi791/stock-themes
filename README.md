@@ -33,6 +33,8 @@ worker-alerts/             Cloudflare Worker stock-themes-alerts: price alerts +
 site/js/alerts.js          Alerts (#/alerts) + the "🔔 Set alert" button on stock pages
 site/js/news.js            News (#/news) with AI good/bad/neutral tags (also tags the stock detail's news list)
 site/css/alerts-news.css   styles for those two pages
+site/js/debate.js          AI Debate (#/debate): Defender vs Attacker + Judge, facts pack, levels, verdict card
+site/css/debate.css        styles for the AI Debate page
 site/manifest.webmanifest, site/sw.js, site/icons/   installable app (PWA) + offline support
 screenshots/               screenshots from the Playwright check
 ```
@@ -177,6 +179,32 @@ the selected tab, index and sector. The detail view has
   visible), and "What would change the picture". Non-chart images get a friendly "this doesn't look like a price
   chart". "Ask the Value Coach about this" opens the chat with the analysis as its context. The last 5 reads (text plus
   a 160px thumbnail, never the full image) are kept in localStorage (`st.chartAi.history.v1`).
+- **⚖️ AI Debate** (`#/debate`, in the nav; also "⚖️ Debate this stock" on every stock detail): pick a stock or
+  ETF, a horizon (Swing trade, days–weeks / Long-term investment, months–years) and optionally "I already own it at
+  ___". Three AI agents fight it out, streamed round by round: 🛡️ **the Defender** (case for buying) and ⚔️ **the
+  Attacker** (case against) each give an opening and a rebuttal, then ⚖️ **the Judge** rules: Buy / Hold-wait /
+  Sell-avoid with confidence, a scorecard (business quality, valuation, trend/momentum, risk, overall winner), an
+  entry plan, a stop-loss and two take-profits, its reasoning and "what would change my mind".
+  - **Facts pack** (computed in the browser so all three argue from the same numbers; `js/debate.js` `buildPack`):
+    price and currency, 1D/1M/6M/YTD/1Y/5Y returns, market cap, P/E, forward P/E, dividend yield, beta, sector/themes,
+    what-it-does/good/risk insights, 20/50/200-day averages and the distance from each, RSI(14), 52-week range,
+    an ATR-like volatility (average absolute daily move over 14 closes, since only closes are stored), swing
+    support/resistance from the 1-year closes, max drawdown, next earnings (flagged when inside the horizon), the
+    5 latest headlines, and expense ratio/AUM for ETFs. Capped at 4,000 characters by the Worker.
+  - **Candidate levels** (fixed rules, each shown with its formula under "Facts & candidate levels"): stops S… =
+    nearest/second support − 0.5×ATR, price − 2×ATR (swing) or 3×ATR (long), just below the 50-day (swing) or
+    200-day (long) average, and −15% max loss (long); take-profits T… = swing-high resistances and the 52-week
+    high, plus R2/R3 = entry + 2× / 3× (entry − stop); entries E0 = buy now, E1… = pullback to support or to the
+    50/200-day average. The Judge must pick by ID; the browser then checks the picks (stop below the entry by at
+    least 1×ATR swing / 2×ATR long, targets above the price, TP2 beyond TP1) and falls back to a rule default with
+    a small note when a pick doesn't fit. "Sell / avoid" without a position shows no levels, only the price that
+    would make it a buy; "own it" + Sell shows an exit plan (sell now, or sell into a bounce with a safety stop).
+  - **Verdict card**: verdict badge, scorecard, a vertical price ladder (TP2, TP1, price, entry, your buy price,
+    stop, with % from now and the reward/risk ratio), a 1–2%-risk position-size hint (shares per 10,000), and
+    buttons: 🔔 set alerts at the stop and targets (through the alerts Worker), 🎮 Try it in Practice (opens the
+    practice ticket for that ticker; the practice account has no stop/target fields), 🎩 Ask the Value Coach (with
+    the stock as context) and Debate again. The last 10 debates (text only) are kept in localStorage
+    (`st.debate.history.v1`) and can be reopened on the page.
 - **🎩 The Value Coach** (floating button on every page): a chat persona, an AI inspired by Warren Buffett's
   investing ideas (it says it is an AI, not him, and not financial advice). It uses the open stock or theme as
   context ("Talking about: NKE"), has starter questions, streams its answers, renders Markdown safely (HTML is
@@ -260,6 +288,7 @@ The site's base URL is the `AI_BASE` constant at the top of the AI section in `s
 | `POST /analyze-chart` | `{ticker, name, range, currency, from, to, stats, closes}` → `{sections: [{title, body}], summary, markdown, model}` |
 | `POST /analyze-image` | `{image: "data:image/jpeg;base64,...", note}` (JPEG/PNG/WebP, ≤1.5M base64 chars) → `{is_chart, message}` or `{is_chart: true, analysis: {asset, timeframe, chart_type, price: {first, last, low, high}, what_it_shows, trend_direction, trend, patterns: [{name, confidence, detail}], support, resistance, key_levels, momentum_volume, signal, confidence, trader_view, what_would_change_it, one_line}, buy_or_sell: {answer, caveat}, model, neurons}` |
 | `POST /chat` | `{messages: [{role, content}], context, stream}` → Server-Sent Events (`data: {"t": "..."}` … `data: {"done": true}`), or JSON `{reply}` with `stream: false` |
+| `POST /debate` | `{ticker, horizon: "swing"\|"long", owned_at, currency_symbol, facts: [[label, value], ...], levels: {stops, targets, entries: [{id, price, rule}], rr: [{stop_id, r2, r3}]}}` → Server-Sent Events: `{"ev":"meta"}`, then per round `{"ev":"start","round","role"}`, `{"ev":"t","round","t"}` tokens, `{"ev":"end","round","text"}`; then `{"ev":"judge","judge":{verdict, confidence, headline, scorecard, overall_winner, entry_plan: {action, entry_id, note}, stop_loss_id, take_profit_1_id, take_profit_2_id, buy_trigger_id, exit_plan, reasoning, what_would_change_my_mind}}` and `{"ev":"done","neurons","calls","ms"}` (or `{"ev":"error","message"}`) |
 | `POST /request-ticker` | `{ticker}` → validates (`^[A-Z]{1,5}(-[A-Z]{1,2})?$` or `^[A-Z0-9]{1,8}\.TA$`, 12 chars max) and stores it in KV |
 | `GET /requested-tickers` | the requested list, public JSON (read by `fetch_data.py`) |
 | `GET /health` | model, limits and today's usage |
@@ -281,6 +310,13 @@ account) ignored the JSON format and called the landscape a chart. The model ans
 validates and normalizes (numbers only where readable, signal forced to Bullish / Bearish / Neutral / unclear).
 Images are checked by MIME type and magic bytes, used for the one AI call and never stored or logged.
 
+**AI Debate** (`/debate`) runs five calls in sequence on the same model, each seeing the earlier rounds: Defender
+opening, Attacker opening, Defender rebuttal, Attacker rebuttal (streamed, ~320 max tokens each), then the Judge
+(JSON, 750 max tokens, retried once at a lower temperature if the JSON doesn't parse; unknown level IDs are dropped).
+All three are told to use only the facts pack, quote its numbers and never invent news or prices; the Judge's
+verdict follows its overall winner, and "Buy" can still come with a wait-for-pullback entry. Measured cost (Workers
+AI usage, reported in the `done` event and logged): **about 120–137 neurons per debate**, 18–55 s.
+
 **Limits** (the Workers AI free allowance is 10,000 neurons a day):
 
 - CORS and an Origin check: POSTs are answered only for `https://lavi791.github.io` (the `ALLOWED_ORIGINS` var)
@@ -295,10 +331,13 @@ Images are checked by MIME type and magic bytes, used for the one AI call and ne
 - Chart images: at most 10 per IP per hour (`IMAGE_PER_IP_HOUR`), and each one counts as 2 AI calls
   (`IMAGE_WEIGHT`) in the per-IP hourly/daily and global daily call caps, charged an estimated 35 neurons up front.
   Bodies over 1.6 MB or data URLs over 1.5M characters get 413; anything but a real JPEG/PNG/WebP gets 415.
+- AI debates: at most 6 per IP per hour (`DEBATE_PER_IP_HOUR`), each counts as 5 AI calls (`DEBATE_WEIGHT`) in the
+  per-IP and global call caps, and is charged its estimated neurons up front (~130–140, from the real prompt sizes and
+  max tokens). Body ≤ 16 KB; facts pack capped at 4,000 characters, at most 8 levels per group.
 - Input caps: 24 KB body, chat messages 1,500 characters, the last 10 messages (9,000 characters) of history,
   700 output tokens for chat and 800 for chart analysis. Requested tickers: 300 max, 10 new ones per IP per hour.
 - Limits can be changed without editing code: `wrangler deploy --var AI_PER_IP_HOUR:60` (also `AI_PER_IP_DAY`,
-  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`).
+  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`, `DEBATE_PER_IP_HOUR`, `DEBATE_WEIGHT`).
 
 **Redeploy** (wrangler 4):
 

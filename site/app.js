@@ -2663,8 +2663,10 @@
     /** Re-render the current page (after an extra page changed its data). */
     rerender: () => { if (!DATA) return; const y = window.scrollY; renderedBase = null; renderBase(baseRoute); renderedBase = baseRoute; window.scrollTo(0, y); },
     /** Open the Value Coach about a non-stock topic (a lesson): sets the context chip and pre-fills a question. */
-    askCoach: ({ label, title, question, starters }) => {
-      coachExtra = { kind: 'lesson', label, title: title || label, route: baseRoute, starters, get: () => null };
+    askCoach: ({ label, title, question, starters, stock: stk }) => {
+      // `stock`: optional ticker whose data the coach should get as its context (e.g. from the AI Debate page)
+      const withStock = stk && stock(stk);
+      coachExtra = { kind: withStock ? 'stock' : 'lesson', label, title: title || label, route: baseRoute, starters, get: () => (withStock ? stockCtx(stk) : null) };
       openCoach();
       const input = document.getElementById('coachInput');
       if (input && question) { input.value = question; input.dispatchEvent(new Event('input')); input.focus(); }
