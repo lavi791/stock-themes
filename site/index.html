@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/extras.css">
   <link rel="stylesheet" href="css/alerts-news.css">
   <link rel="stylesheet" href="css/debate.css">
+  <link rel="stylesheet" href="css/weekly.css">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)">
@@ -52,6 +53,7 @@
             <a href="#/portfolio" data-nav="portfolio" role="menuitem"><span aria-hidden="true">💼</span> My portfolio</a>
             <a href="#/practice" data-nav="practice" role="menuitem"><span aria-hidden="true">🎮</span> Practice account</a>
             <a href="#/watchlist" data-nav="watchlist" role="menuitem"><span aria-hidden="true">⭐</span> Watchlist <span class="nav-count" id="watchCount" hidden></span></a>
+            <a href="#/weekly" data-nav="weekly" role="menuitem"><span aria-hidden="true">⚖️</span> Weekly debate</a>
             <a href="#/alerts" data-nav="alerts" role="menuitem"><span aria-hidden="true">🔔</span> Alerts</a>
             <a href="#/calendar" data-nav="calendar" role="menuitem"><span aria-hidden="true">📅</span> Calendar</a>
             <a href="#/edit" data-nav="edit" role="menuitem"><span aria-hidden="true">🗂️</span> My themes</a>
@@ -90,7 +92,9 @@
   <script src="js/calendar.js"></script>
   <script src="js/alerts.js"></script>
   <script src="js/news.js"></script>
+  <script src="js/debate-core.js"></script>
   <script src="js/debate.js"></script>
+  <script src="js/weekly.js"></script>
   <script>
     if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('SW registration failed', e); }); });
   </script>

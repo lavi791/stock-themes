@@ -14,6 +14,8 @@
    POST   /test-summary       send today's summary now
    POST   /news-tag           {items: [{id, ticker, title, publisher, name?}]} (max 15) -> [{id, tag, why}]
    GET    /health
+   RPC    Notify.send({title, body, tags, priority, click})  for the stock-themes-ai Worker's weekly portfolio debate,
+          reachable only through its service binding (not from the internet); max 20 a day
 
    Crons: every 15 minutes Mon-Fri 06:00-21:59 UTC checks alerts (only when summary.json's updated_at changed, or new alerts wait);
           "15 21 * * 1-5" sends the daily summary (a custom summary time is served by the 15-minute cron).
@@ -22,7 +24,7 @@
    this Worker never calls Yahoo). Protection: CORS + Origin check on writes (github.io and localhost:8000 only),
    per-IP limits (Rate Limiting binding + exact counters in a Durable Object), global caps on test messages and a
    daily AI neuron cap. The ntfy topic is a secret (wrangler secret put NTFY_TOPIC), never in the repo. */
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';            // same model as stock-themes-ai
 const FALLBACK_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
@@ -583,6 +585,23 @@ async function handleSettings(req, env, cors) {
   return json({ ok: true, settings: cur }, 200, cors);
 }
 
+// ---------------------------------------------------------------- RPC for other Workers (service binding)
+/** stock-themes-ai calls env.ALERTS.send(msg) when its weekly portfolio debate is done. Named entrypoints are only
+    reachable through a service binding, so this adds no public endpoint and the ntfy topic stays in this Worker. */
+export class Notify extends WorkerEntrypoint {
+  async send(msg) {
+    const m = msg && typeof msg === 'object' ? msg : {};
+    const lim = await hub(this.env).hit('svc', '*', 20, 86400);
+    if (!lim.ok) return { ok: false, status: 0, error: 'daily_cap' };
+    const site = siteUrl(this.env);
+    const click = typeof m.click === 'string' && m.click.startsWith(site) ? m.click : site;
+    const tags = (Array.isArray(m.tags) ? m.tags : []).map((t) => clean(t, 30)).filter((t) => /^[a-z0-9_+-]+$/.test(t)).slice(0, 4);
+    const r = await ntfy(this.env, { title: clean(m.title, 120) || 'Stock Themes', body: String(m.body || '').slice(0, 1500), tags, priority: [1, 2, 3, 4, 5].includes(m.priority) ? m.priority : 3, click }, 10);
+    console.log('notify rpc', JSON.stringify({ ok: r.ok, status: r.status, attempts: r.attempts }));
+    return r;
+  }
+}
+
 // ---------------------------------------------------------------- router
 export default {
   async fetch(req, env, ctx) {
@@ -627,7 +646,11 @@ export default {
           const [alerts, lastCheck] = await Promise.all([h.listAlerts(), h.getState('last_check')]);
           return json({ ok: true, alerts, max: LIMITS.alertsMax, last_check: lastCheck }, 200, cors);
         }
-        if (path === '/following') return json({ ok: true, following: (await readStored(env, 'following')) || null }, 200, cors);
+        if (path === '/following') { // counts only: the ticker lists stay private (this endpoint has no key)
+          const f = await readStored(env, 'following');
+          const mask = a => Array.from({ length: (a || []).length }, () => '');
+          return json({ ok: true, following: f ? { watchlist: mask(f.watchlist), portfolio: mask(f.portfolio), themes: mask(f.themes), updated_at: f.updated_at } : null }, 200, cors);
+        }
         if (path === '/settings') {
           const [settings, last] = await Promise.all([readSettings(env), hub(env).getState('last_summary')]);
           return json({ ok: true, settings, last_summary: last }, 200, cors);

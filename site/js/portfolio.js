@@ -23,7 +23,7 @@
     return { id: String(h.id || ST.uid()), ticker, shares, price, date, currency: h.currency === 'ILS' ? 'ILS' : h.currency === 'USD' ? 'USD' : ST.currencyOf(ticker) };
   }
   let P = load();
-  const save = () => { if (!ST.save(K, P)) ST.toast('Couldn’t save: browser storage is full or blocked'); };
+  const save = () => { if (!ST.save(K, P)) ST.toast('Couldn’t save: browser storage is full or blocked'); window.dispatchEvent(new Event('st:portfolio')); }; // js/weekly.js re-syncs
   ST.myTickers.portfolio = () => [...new Set(P.holdings.map((h) => h.ticker))];
   ST.portfolio = { holdings: () => P.holdings.slice() };
 
@@ -77,7 +77,7 @@
           <button class="btn primary" type="button" id="pfAdd">＋ Add holding</button>
         </div>
       </div>
-      <div class="notice info"><span aria-hidden="true">🔒</span><span>Saved only on this device, in this browser. Nothing is sent anywhere. Use <b>Export</b> to keep a backup file, and <b>Import</b> to restore it or move it to another device.</span></div>
+      <div class="notice info"><span aria-hidden="true">🔒</span><span>${ST.weeklyOn && ST.weeklyOn() ? 'Saved on this device. The weekly debate (below) keeps a private copy of your holdings on your own Cloudflare account.' : 'Saved only on this device, in this browser. Nothing is sent anywhere.'} Use <b>Export</b> to keep a backup file, and <b>Import</b> to restore it or move it to another device.</span></div>
       ${form}
       ${P.holdings.length ? `
       <div class="strip">
@@ -101,11 +101,13 @@
         </section>
         <section class="panel"><div class="panel-row"><h3>Your holdings vs the S&amp;P 500</h3></div><div id="pfPerf"><p class="muted">Loading price history…</p></div></section>
       </div>` : editing ? '' : emptyHtml()}
+      ${ST.weeklyCard ? '<div id="pfWeekly"></div>' : ''}
       <div class="toolbar pf-io">
         <button class="btn sm" type="button" id="pfExport" ${P.holdings.length ? '' : 'disabled'}>⬇️ Export backup (JSON)</button>
         <label class="btn sm" for="pfImport">⬆️ Import backup…</label><input type="file" id="pfImport" accept="application/json,.json" class="sr-only">
       </div>`;
     bind($app);
+    if (ST.weeklyCard) ST.weeklyCard(document.getElementById('pfWeekly'));
     if (P.holdings.length) drawPerf();
   }
 

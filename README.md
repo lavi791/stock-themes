@@ -18,6 +18,7 @@ insights.json              "what it does / good / risk" lines for theme stocks (
 scripts/update_sp500.py    refreshes sp500.json from Wikipedia (run by hand)
 scripts/fetch_data.py      fetches prices + fundamentals and writes site/data/
 worker/                    Cloudflare Worker (Workers AI): chart analysis, the Value Coach chat, ticker requests
+worker/weekly.js           the weekly portfolio debate (sync, scheduler, WeeklyHub Durable Object, reports)
 site/                      the static site (index.html, app.js, styles.css, data/)
 site/data/summary.json     every ticker's table fields + a 60-point 1Y sparkline, themes, SPY (the page loads this)
 site/data/stocks/<T>.json  per-ticker detail: 1Y daily + 5Y weekly closes, description, news, ETF holdings (lazy)
@@ -33,7 +34,10 @@ worker-alerts/             Cloudflare Worker stock-themes-alerts: price alerts +
 site/js/alerts.js          Alerts (#/alerts) + the "🔔 Set alert" button on stock pages
 site/js/news.js            News (#/news) with AI good/bad/neutral tags (also tags the stock detail's news list)
 site/css/alerts-news.css   styles for those two pages
-site/js/debate.js          AI Debate (#/debate): Defender vs Attacker + Judge, facts pack, levels, verdict card
+site/js/debate.js          AI Debate (#/debate): Defender vs Attacker + Judge, verdict card, price ladder
+site/js/debate-core.js     the debate's facts pack, candidate levels and plan check (shared: browser + worker/weekly.js)
+site/js/weekly.js          Weekly portfolio debate (#/weekly) + its settings card on the Portfolio page
+site/css/weekly.css        styles for it
 site/css/debate.css        styles for the AI Debate page
 site/manifest.webmanifest, site/sw.js, site/icons/   installable app (PWA) + offline support
 screenshots/               screenshots from the Playwright check
@@ -185,7 +189,8 @@ the selected tab, index and sector. The detail view has
   Attacker** (case against) each give an opening and a rebuttal, then ⚖️ **the Judge** rules: Buy / Hold-wait /
   Sell-avoid with confidence, a scorecard (business quality, valuation, trend/momentum, risk, overall winner), an
   entry plan, a stop-loss and two take-profits, its reasoning and "what would change my mind".
-  - **Facts pack** (computed in the browser so all three argue from the same numbers; `js/debate.js` `buildPack`):
+  - **Facts pack** (computed in the browser so all three argue from the same numbers; `js/debate-core.js` `buildPack`,
+    the same file the Worker bundles for the weekly debate):
     price and currency, 1D/1M/6M/YTD/1Y/5Y returns, market cap, P/E, forward P/E, dividend yield, beta, sector/themes,
     what-it-does/good/risk insights, 20/50/200-day averages and the distance from each, RSI(14), 52-week range,
     an ATR-like volatility (average absolute daily move over 14 closes, since only closes are stored), swing
@@ -205,6 +210,26 @@ the selected tab, index and sector. The detail view has
     practice ticket for that ticker; the practice account has no stop/target fields), 🎩 Ask the Value Coach (with
     the stock as context) and Debate again. The last 10 debates (text only) are kept in localStorage
     (`st.debate.history.v1`) and can be reopened on the page.
+- **⚖️ Weekly portfolio debate** (`#/weekly`, in the My stuff menu, and the **Weekly debate** card on the Portfolio
+  page): once a week the AI Debate runs automatically on every holding ("I own it at <average buy price>", long-term or
+  swing horizon, your choice) and, if you tick **Include my watchlist** (off by default), on the watchlist as "not
+  owned". The card has an on/off switch, the day and time (Israel time, default **Saturday 09:00** so it doesn't use
+  the weekday AI budget), the horizon, **Sync now**, a device link to open the reports on another device, and
+  **Delete my data on the server**. The report page has a report selector (the last 8), a summary bar (portfolio value
+  and P/L from summary.json prices, Buy/Hold/Sell counts, how many changed), "What changed" (verdict e.g. Hold → Sell,
+  or a stop that moved more than 0.5%), and a card per stock: verdict badge + confidence, a changed/new tag, the
+  scorecard, the price ladder with stop, TP1, TP2 and reward/risk (validated exactly like the AI Debate page), the
+  Judge's reasoning and "what would change my mind", and the full debate (expandable). **▶ Run now** starts a run
+  immediately (once a day). **🔔 Update my alerts to the new stops** replaces the "Weekly debate stop" alerts with a
+  "below" alert at each holding's new stop (never automatic). When a run finishes, one ntfy notification arrives,
+  e.g. "⚖️ Weekly portfolio debate: 1 Sell, 2 Buy. Changed: NKE Hold→Sell · VOO stop $600.00→$630.01 … Portfolio
+  $4,865 (P/L −4.6%)", which opens the report.
+  - **Privacy:** the portfolio normally stays in the browser. While the feature is on, the holdings (ticker, shares,
+    average price, currency, and the watchlist if included) are synced, debounced, whenever they change, to the
+    `stock-themes-ai` Worker on your own Cloudflare account, under a private random **sync key** the browser made
+    (`st.weekly.v1` in localStorage). The server stores everything under SHA-256 of the key and every read needs the
+    key (wrong or missing key: 404/401). Switching off deletes the holdings there; the delete button removes the
+    reports too.
 - **🎩 The Value Coach** (floating button on every page): a chat persona, an AI inspired by Warren Buffett's
   investing ideas (it says it is an AI, not him, and not financial advice). It uses the open stock or theme as
   context ("Talking about: NKE"), has starter questions, streams its answers, renders Markdown safely (HTML is
@@ -291,7 +316,12 @@ The site's base URL is the `AI_BASE` constant at the top of the AI section in `s
 | `POST /debate` | `{ticker, horizon: "swing"\|"long", owned_at, currency_symbol, facts: [[label, value], ...], levels: {stops, targets, entries: [{id, price, rule}], rr: [{stop_id, r2, r3}]}}` → Server-Sent Events: `{"ev":"meta"}`, then per round `{"ev":"start","round","role"}`, `{"ev":"t","round","t"}` tokens, `{"ev":"end","round","text"}`; then `{"ev":"judge","judge":{verdict, confidence, headline, scorecard, overall_winner, entry_plan: {action, entry_id, note}, stop_loss_id, take_profit_1_id, take_profit_2_id, buy_trigger_id, exit_plan, reasoning, what_would_change_my_mind}}` and `{"ev":"done","neurons","calls","ms"}` (or `{"ev":"error","message"}`) |
 | `POST /request-ticker` | `{ticker}` → validates (`^[A-Z]{1,5}(-[A-Z]{1,2})?$` or `^[A-Z0-9]{1,8}\.TA$`, 12 chars max) and stores it in KV |
 | `GET /requested-tickers` | the requested list, public JSON (read by `fetch_data.py`) |
-| `GET /health` | model, limits and today's usage |
+| `POST /weekly/sync` | `{key, enabled, day: 0–6, time: "HH:MM" (Israel, :00/:30), horizon: "long"\|"swing", watch, holdings: [{ticker, shares, price, currency}], watchlist}` (max 60 each); switching off clears the holdings |
+| `POST /weekly/status` | `{key}` → settings, next run, run progress, the report list |
+| `POST /weekly/report` | `{key, id?}` → one report with all its stocks (latest without `id`) |
+| `POST /weekly/run` | `{key}` → start a run now (once a day per key) |
+| `POST /weekly/delete` | `{key}` → delete the portfolio, settings, run and reports of this key |
+| `GET /health` | model, limits and today's usage (incl. the weekly debates today) |
 
 **Model**: `@cf/google/gemma-4-26b-a4b-it` (Gemma 4, 26B mixture-of-experts with ~4B active, thinking turned off
 with `chat_template_kwargs.enable_thinking: false`). It writes the warmest, clearest answers of the free models
@@ -352,6 +382,39 @@ wrangler kv key delete --remote --namespace-id 707c6848b5f146b1a0aa68815d1db22d 
 Set up from scratch on another account: `wrangler kv namespace create stock-themes-ai`, put its id and your
 `account_id` in `worker/wrangler.toml`, `wrangler deploy`, then update `AI_BASE` in `site/app.js`,
 `REQUESTED_TICKERS_URL` in `scripts/fetch_data.py` and `ALLOWED_ORIGINS` if the site moves.
+
+**Weekly portfolio debate** (`worker/weekly.js`):
+
+- **Where it runs:** in `stock-themes-ai`, because it already has the debate prompts, the Judge validation and the
+  global neuron counter. A cron trigger (`*/10 * * * *`) calls the `WeeklyHub` Durable Object (SQLite, one global
+  instance), which starts the runs that are due (the person's day + time in `Asia/Jerusalem`, up to a day late after an
+  outage, never for a time before the feature was switched on) and then works through each run's queue in its
+  **alarm** handler: 2 debates per batch (each ~30–45 s, well inside the alarm's 15-minute wall limit; a cron
+  invocation itself only gets 30 s), the next batch a minute later, and every cron tick re-kicks a stalled queue.
+  Progress (queue, index, tries, skipped/failed) lives in the DO, so nothing is lost between ticks.
+- **Same numbers as the browser:** the Worker reads the published `data/summary.json`, `data/stocks/<T>.json` and
+  `data/insights.json` (never Yahoo) and builds the facts pack and the candidate levels with `site/js/debate-core.js`,
+  the same file `js/debate.js` uses (wrangler bundles it). The Judge's picks are checked with the same
+  `resolvePlan`. Each holding is debated "own it at <average price>" (several lots are merged into one position).
+- **Caps:** at most **12 debates per run** (`WEEKLY_MAX_DEBATES`), biggest positions (in dollars) first, then the
+  watchlist; the rest are listed as skipped. Each debate is charged up front (~150 estimated neurons, ~120–130
+  measured; a 3-stock run measured 374–377 neurons) to the same global counter as the site, as kind `weekly`: no
+  per-IP limits, but it must leave `WEEKLY_RESERVE` (1,500) of the 8,500-neuron daily cap free for the person's own
+  use, so a 12-stock run (~1,500–1,800 neurons) never blocks the site. When the budget is near, the run pauses and
+  resumes after midnight UTC. A ticker whose debate fails is retried once in a later batch, then marked failed. At
+  most 3 sync keys (`WEEKLY_MAX_KEYS`), 60 syncs an hour per key, 16 KB bodies, the usual Origin check + burst limit.
+- **Reports:** the last 8 per key. Each stock keeps the verdict, confidence, headline, scorecard, the checked plan
+  (stop, TP1, TP2, entry/exit/trigger, reward/risk, notes), reasoning, "what would change my mind", the facts pack and
+  levels, the 4-turn transcript, and `changed` vs the same ticker in the previous report. The summary has the value
+  and P/L (from summary.json prices, ₪ converted at `fx.ILS`), Buy/Hold/Sell counts, the changes, failed/skipped and
+  neurons.
+- **Notification:** one ntfy message (≤1,000 characters) through a **service binding** to `stock-themes-alerts`'s RPC
+  entrypoint `Notify` (only reachable through the binding, max 20 a day), so the ntfy topic secret stays in that
+  Worker alone, with its 429 retries (10 attempts). If ntfy still refuses, the next two cron ticks try again.
+- **Testing:** `POST /__weekly` (`{"action": "tick"|"process"|"start"|"fake"|"state"|"due", ...}`) exists only while
+  the `ADMIN_KEY` secret is set and needs the `X-Admin-Key` header: `wrangler secret put ADMIN_KEY`, test,
+  `wrangler secret delete ADMIN_KEY`. It is deleted now. Deploy `worker-alerts` before `worker` (the binding needs the
+  `Notify` entrypoint).
 
 ## Phone alerts, daily summary and AI news tags (second Worker)
 

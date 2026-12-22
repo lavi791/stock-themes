@@ -1,0 +1,55 @@
+/* ⚖️ Weekly portfolio debate: the settings card on the Portfolio page and the #/weekly report (js/weekly.js).
+   Verdict badges, scorecard, pills and the price ladder come from css/debate.css. */
+
+/* settings card */
+.wk-card { margin: 18px 0; border-top: 3px solid var(--jud); }
+.wk-card .panel-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wk-card h3 { margin: 0; }
+.wk-lead { margin: 8px 0 12px; }
+.wk-set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.wk-set[data-off] { opacity: .75; }
+.wk-set .seg { display: flex; width: 100%; height: 40px; }
+.wk-set .seg button { flex: 1; }
+@media (max-width: 720px) { .wk-set { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .wk-set .fld:last-child { grid-column: 1 / -1; } }
+.wk-watch { height: auto; min-height: 30px; padding: 4px 10px; white-space: normal; }
+.wk-tools { margin: 12px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wk-priv { color: var(--text-2); }
+.wk-more summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.wk-more .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* report page */
+.wk-empty .wk-steps { text-align: left; max-width: 470px; margin: 0 auto 18px; padding-left: 20px; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.wk-tools-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 16px; }
+.wk-tools-row .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-pick { flex: 0 1 340px; }
+.wk-sched { flex: 1 1 100%; margin: 0; }
+.wk-tools-row .al-msg { flex: 1 1 100%; margin: 0; }
+.wk-strip { margin-bottom: 16px; }
+.wk-counts { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; font-size: 14px; white-space: normal; }
+.wk-changes { margin-bottom: 16px; }
+.wk-changes h3 { margin: 0 0 6px; font-size: 15px; }
+.wk-changes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.wk-item { margin-bottom: 16px; border-top: 4px solid var(--jud); }
+.wk-item.buy { border-top-color: var(--def); } .wk-item.sell { border-top-color: var(--att); }
+.wk-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.wk-id { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.wk-item .chip.up { color: var(--up); } .wk-item .chip.down { color: var(--down); }
+.wk-verdict-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 14px; }
+.wk-badge b { font-size: 26px; }
+.wk-v-side .db-headline { margin-top: 8px; }
+@media (max-width: 600px) { .wk-verdict-row { grid-template-columns: minmax(0, 1fr); } .wk-badge { flex-direction: row; gap: 10px; padding: 10px 12px; } .wk-badge b { font-size: 22px; } }
+.wk-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+.wk-tag.changed { color: var(--warn); background: var(--warn-soft); }
+.wk-tag.new { color: var(--entry); background: color-mix(in srgb, var(--entry) 14%, transparent); }
+.wk-tag.same { color: var(--muted); background: var(--surface-2); }
+.wk-tx { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.wk-tx summary { cursor: pointer; font-weight: 600; color: var(--text-2); font-size: 13.5px; }
+.wk-turn { margin-top: 10px; padding: 8px 12px; border-radius: 10px; border-left: 3px solid; font-size: 13.5px; line-height: 1.55; }
+.wk-turn.defender { border-color: var(--def); background: var(--def-soft); }
+.wk-turn.attacker { border-color: var(--att); background: var(--att-soft); }
+.wk-turn-who { font-weight: 700; font-size: 12.5px; }
+.wk-turn.defender .wk-turn-who { color: var(--def); } .wk-turn.attacker .wk-turn-who { color: var(--att); }
+.wk-turn-who span { font-weight: 500; color: var(--muted); margin-left: 4px; }
+.wk-turn .db-text p { margin: 4px 0; } .wk-turn .db-text ul { margin: 4px 0; padding-left: 18px; }
+.wk-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.wk-skip { margin: 0 0 8px; }

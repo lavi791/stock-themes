@@ -1,5 +1,6 @@
-# Cloudflare Worker for the Stock Themes site: AI chart analysis, the Value Coach chat and "add a ticker" requests.
-# Deploy:  cd worker && wrangler deploy
+# Cloudflare Worker for the Stock Themes site: AI chart analysis, the Value Coach chat, the AI Debate, "add a ticker"
+# requests and the weekly portfolio debate (weekly.js).
+# Deploy:  cd worker && wrangler deploy   (deploy worker-alerts first: the ALERTS service binding needs its Notify entrypoint)
 name = "stock-themes-ai"
 main = "index.js"
 compatibility_date = "2025-09-01"
@@ -24,6 +25,26 @@ class_name = "UsageCounter"
 tag = "v1"
 new_sqlite_classes = ["UsageCounter"]
 
+# The weekly portfolio debate: synced portfolios (under a hash of the private sync key), run queues, reports
+[[durable_objects.bindings]]
+name = "WEEKLY"
+class_name = "WeeklyHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["WeeklyHub"]
+
+# The weekly report notification goes out through stock-themes-alerts (it keeps the ntfy topic secret), via its
+# RPC entrypoint "Notify", which is reachable only through this binding, not from the internet.
+[[services]]
+binding = "ALERTS"
+service = "stock-themes-alerts"
+entrypoint = "Notify"
+
+[triggers]
+# The weekly debate's scheduler: checks every 10 minutes whether a run is due (the person's day + time, Israel time)
+crons = ["*/10 * * * *"]
+
 # Short burst limit per IP (in memory per Cloudflare location, no KV writes)
 [[ratelimits]]
 name = "BURST"
@@ -32,3 +53,5 @@ simple = { limit = 8, period = 60 }
 
 [vars]
 ALLOWED_ORIGINS = "https://lavi791.github.io"
+SITE_URL = "https://lavi791.github.io/stock-themes/"
+DATA_BASE = "https://lavi791.github.io/stock-themes/data/"
