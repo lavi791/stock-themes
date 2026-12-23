@@ -35,7 +35,11 @@ site/js/alerts.js          Alerts (#/alerts) + the "🔔 Set alert" button on st
 site/js/news.js            News (#/news) with AI good/bad/neutral tags (also tags the stock detail's news list)
 site/css/alerts-news.css   styles for those two pages
 site/js/debate.js          AI Debate (#/debate): Defender vs Attacker + Judge, verdict card, price ladder
-site/js/debate-core.js     the debate's facts pack, candidate levels and plan check (shared: browser + worker/weekly.js)
+site/js/debate-core.js     the debate's facts pack, candidate levels and plan check (shared: browser + worker/weekly.js),
+                           plus the research report's peers, facts pack and plan check (pickPeers, buildResearchPack)
+site/js/research.js        🔬 Research (#/research): the Research Analyst's report + "🔬 Full research report" on stock pages
+site/css/research.css      styles for it (incl. the print / "Save as PDF" stylesheet)
+worker/research.js         the Worker's POST /research (the report's AI steps, scenarios and verdict)
 site/js/weekly.js          Weekly portfolio debate (#/weekly) + its settings card on the Portfolio page
 site/css/weekly.css        styles for it
 site/css/debate.css        styles for the AI Debate page
@@ -71,7 +75,24 @@ the tickers people asked for on the site:
   older than 20 hours are refreshed oldest first, at most `MAX_REFRESH` (100) per run, with a 0.25 s pause between
   requests. With 16 runs a weekday, every ticker is refreshed about once a day. Market cap is scaled by the price
   move since the cached value was fetched; the 52-week range comes from the daily bars, so both stay current.
-- **News** is fetched only for theme stocks and cached for 3 hours.
+- **News** for theme stocks is refreshed every 3 hours. Every other stock (not ETFs) gets its 6 latest headlines along
+  with its daily fundamentals refresh (one extra request, ~0.3 s, per refreshed stock; about +30–50 s on an hourly
+  run that refreshes 100 tickers), shown in the detail file while younger than 48 hours (`NEWS_KEEP_H`). The research
+  report needs them; before, only theme stocks had headlines.
+- **Research fundamentals** (`fin` in the cache and in `data/stocks/<T>.json`, never in summary.json), read from the
+  same `.info` call as the other fundamentals: TTM revenue and revenue/earnings growth, gross/operating/net margins,
+  free and operating cash flow, EBITDA, total debt and cash, debt/equity (as a ratio, Yahoo's percent / 100), current
+  ratio, ROE/ROA, dividend rate, payout ratio, 5-year average yield, trailing/forward EPS, PEG, price/sales,
+  price/book, EV/EBITDA, shares outstanding, analyst targets (mean/high/low; .TA targets divided by 100 like the
+  prices), recommendation mean/key and the number of analysts. `years` holds the last 4 fiscal years of revenue, net
+  income, free cash flow, operating cash flow, gross profit, operating income and dividends paid, from
+  `Ticker.income_stmt` / `Ticker.cashflow`; these two requests (plus `balance_sheet` only when `.info` lacks debt/cash)
+  are refetched at most weekly (`FIN_TTL_H`), since annual numbers change once a year. Fields `.info` doesn't have are
+  filled from the latest fiscal year and listed in `fin.fy_basis` (shown as "FY25" on the report);
+  `fcf_payout` = dividends paid ÷ free cash flow. When Yahoo rate-limits the crumb, `.info` can come back with only a
+  few keys: such a partial answer keeps the older cached values for the missing fields (and the old timestamp, so the
+  next run tries again), and when `.info` fails completely the statements and news (which don't need the crumb) are
+  still refreshed. `--refresh T,VZ` refetches the fundamentals of the named tickers right away.
 - **Currencies**: Yahoo quotes Tel Aviv (.TA) stocks in ILA (agorot). The script divides their prices, 52-week
   range and histories by 100 and writes them as ILS, shown as ₪. Yahoo's market cap for .TA stocks is already in
   shekels. summary.json also stores the USD/ILS rate (`fx.ILS`, from `ILS=X`), so mixed lists (watchlist,
@@ -210,6 +231,32 @@ the selected tab, index and sector. The detail view has
     practice ticket for that ticker; the practice account has no stop/target fields), 🎩 Ask the Value Coach (with
     the stock as context) and Debate again. The last 10 debates (text only) are kept in localStorage
     (`st.debate.history.v1`) and can be reopened on the page.
+- **🔬 Research** (`#/research`, in the nav; also "🔬 Full research report" on every stock detail): pick a stock, a
+  horizon (Long-term / Swing) and optionally "I own it at ___". **The Research Analyst** writes a research note in
+  seven AI steps, streamed section by section: 1 Business overview (segments, moat), 2 Financial health (growth,
+  margins, cash flow, debt, dividend safety: dividends paid vs free cash flow), 3 Valuation (vs the peers and the peer
+  medians, vs its own history: approximate P/E at each fiscal year-end, yield vs its 5-year average, the 5-year price
+  range; analyst targets), 4 Technical picture, 5 News, catalysts & risks, 6 Bull / base / bear 12-month targets with
+  probabilities, built from "scenario anchors" the browser computes (analyst targets, forward EPS × the peers' P/E
+  range, a bear check of trailing EPS × the lowest peer P/E, the 52-week range), and 7 the Final verdict: "Buy",
+  "Wait for a better price" or "Don't buy / avoid" (owners: "Buy" more / "Hold" / "Sell"), confidence, a one-paragraph
+  thesis, a 12-month fair-value range, an entry plan, stop-loss and take-profit IDs, 3 things to watch and what would
+  change the verdict.
+  - **Facts pack** (`buildResearchPack` in `js/debate-core.js`): the debate's facts pack and candidate levels, plus
+    the `fin` fundamentals and 4-year trend, the peer table, valuation history, scenario anchors and the headlines.
+    Each fact carries groups (`id biz fin val tech news peer scen`) so each AI step only gets what it needs.
+  - **Peers** (`pickPeers`): 4–6 stocks from the same industry (then the same sector), same currency only, ranked by
+    market-cap closeness; share-class twins skipped. Their margins come from their detail files.
+  - **Levels**: the stop / targets / entries are the debate's candidate levels, picked by ID and checked by the same
+    `resolvePlan` (the recommendation is mapped to the debate verdict: Buy → Buy, Wait / Hold → Hold / wait,
+    Don't buy / Sell → Sell / avoid).
+  - **Page**: a research-note header (company, price, verdict badge, fair-value range bar against the price, the
+    52-week range and the scenario targets), a key-stats grid (FY-based values marked "FY25"), revenue and net income /
+    FCF bar charts for 4 fiscal years, the peer table with the stock highlighted, the streamed sections, scenario
+    cards, and the verdict card with the debate's price ladder. Buttons: ⚖️ Debate this stock, 🔔 Set alerts at stop &
+    targets, 🎮 Try it in Practice, 🎩 Ask the Value Coach, 📄 Save as PDF (print stylesheet + `window.print()`). The
+    "Facts & candidate levels" panel shows everything the AI got. The last 10 reports are kept in localStorage
+    (`st.research.history.v1`).
 - **⚖️ Weekly portfolio debate** (`#/weekly`, in the My stuff menu, and the **Weekly debate** card on the Portfolio
   page): once a week the AI Debate runs automatically on every holding ("I own it at <average buy price>", long-term or
   swing horizon, your choice) and, if you tick **Include my watchlist** (off by default), on the watchlist as "not
@@ -236,8 +283,9 @@ the selected tab, index and sector. The detail view has
   escaped first), keeps the conversation in sessionStorage (`st.coach.v1`, clear button in the header) and shows
   friendly messages for rate limits and offline. Full screen on phones.
 - **Navigation**: Portfolio, Practice, Watchlist, Calendar and My themes live in the **My stuff** menu (a dropdown on
-  desktop, a bottom sheet on phones); **🎓 Learn** has its own tab. Below 1600px the header uses short labels, and
-  between 721 and 1180px the nav gets its own scrollable row, like on phones.
+  desktop, a bottom sheet on phones); **🎓 Learn** has its own tab. The header always uses the short labels (it is capped
+  at 1200px, so the long ones overflowed at 1600px+), and between 721 and 1400px the nav gets its own scrollable row,
+  like on phones (set in `css/research.css`, since the 🔬 Research link made the one-row header too wide).
 - **💼 My portfolio** (`#/portfolio`): add holdings (ticker with autocomplete over every ticker on the site, shares,
   average buy price, buy date; the currency is detected, `.TA` means ₪). The table shows price, value, cost, profit/loss
   in money and %, today's change and weight; totals in dollars or shekels (toggle, using `fx.ILS` at today's rate, so
@@ -314,6 +362,7 @@ The site's base URL is the `AI_BASE` constant at the top of the AI section in `s
 | `POST /analyze-image` | `{image: "data:image/jpeg;base64,...", note}` (JPEG/PNG/WebP, ≤1.5M base64 chars) → `{is_chart, message}` or `{is_chart: true, analysis: {asset, timeframe, chart_type, price: {first, last, low, high}, what_it_shows, trend_direction, trend, patterns: [{name, confidence, detail}], support, resistance, key_levels, momentum_volume, signal, confidence, trader_view, what_would_change_it, one_line}, buy_or_sell: {answer, caveat}, model, neurons}` |
 | `POST /chat` | `{messages: [{role, content}], context, stream}` → Server-Sent Events (`data: {"t": "..."}` … `data: {"done": true}`), or JSON `{reply}` with `stream: false` |
 | `POST /debate` | `{ticker, horizon: "swing"\|"long", owned_at, currency_symbol, facts: [[label, value], ...], levels: {stops, targets, entries: [{id, price, rule}], rr: [{stop_id, r2, r3}]}}` → Server-Sent Events: `{"ev":"meta"}`, then per round `{"ev":"start","round","role"}`, `{"ev":"t","round","t"}` tokens, `{"ev":"end","round","text"}`; then `{"ev":"judge","judge":{verdict, confidence, headline, scorecard, overall_winner, entry_plan: {action, entry_id, note}, stop_loss_id, take_profit_1_id, take_profit_2_id, buy_trigger_id, exit_plan, reasoning, what_would_change_my_mind}}` and `{"ev":"done","neurons","calls","ms"}` (or `{"ev":"error","message"}`) |
+| `POST /research` | `{ticker, horizon, owned_at, price, currency_symbol, facts: [[label, value, groups], ...], levels}` → Server-Sent Events: `{"ev":"meta","steps"}`, per section `{"ev":"start","step","id","title"}`, `{"ev":"t","step","t"}`, `{"ev":"end","step","text"}`; `{"ev":"scenarios","scenarios":{bull, base, bear: {target, probability, story, basis}, expected}}`; `{"ev":"verdict","verdict":{recommendation, confidence, headline, thesis, fair_value: {low, high, basis}, entry_plan, stop_loss_id, take_profit_1_id, take_profit_2_id, buy_trigger_id, exit_plan, watch, what_would_change_it}}`; `{"ev":"done","neurons","calls","ms"}` (or `{"ev":"error","message"}`) |
 | `POST /request-ticker` | `{ticker}` → validates (`^[A-Z]{1,5}(-[A-Z]{1,2})?$` or `^[A-Z0-9]{1,8}\.TA$`, 12 chars max) and stores it in KV |
 | `GET /requested-tickers` | the requested list, public JSON (read by `fetch_data.py`) |
 | `POST /weekly/sync` | `{key, enabled, day: 0–6, time: "HH:MM" (Israel, :00/:30), horizon: "long"\|"swing", watch, holdings: [{ticker, shares, price, currency}], watchlist}` (max 60 each); switching off clears the holdings |
@@ -364,10 +413,13 @@ AI usage, reported in the `done` event and logged): **about 120–137 neurons pe
 - AI debates: at most 6 per IP per hour (`DEBATE_PER_IP_HOUR`), each counts as 5 AI calls (`DEBATE_WEIGHT`) in the
   per-IP and global call caps, and is charged its estimated neurons up front (~130–140, from the real prompt sizes and
   max tokens). Body ≤ 16 KB; facts pack capped at 4,000 characters, at most 8 levels per group.
+- Research reports: at most 4 per IP per hour (`RESEARCH_PER_IP_HOUR`), each counts as 7 AI calls (`RESEARCH_WEIGHT`)
+  in the per-IP and global call caps, and is charged its estimated neurons up front (~140–190 from the real prompt
+  sizes and max tokens). Body ≤ 24 KB; facts pack capped at 7,000 characters.
 - Input caps: 24 KB body, chat messages 1,500 characters, the last 10 messages (9,000 characters) of history,
   700 output tokens for chat and 800 for chart analysis. Requested tickers: 300 max, 10 new ones per IP per hour.
 - Limits can be changed without editing code: `wrangler deploy --var AI_PER_IP_HOUR:60` (also `AI_PER_IP_DAY`,
-  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`, `DEBATE_PER_IP_HOUR`, `DEBATE_WEIGHT`).
+  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`, `DEBATE_PER_IP_HOUR`, `DEBATE_WEIGHT`, `RESEARCH_PER_IP_HOUR`, `RESEARCH_WEIGHT`).
 
 **Redeploy** (wrangler 4):
 
@@ -382,6 +434,16 @@ wrangler kv key delete --remote --namespace-id 707c6848b5f146b1a0aa68815d1db22d 
 Set up from scratch on another account: `wrangler kv namespace create stock-themes-ai`, put its id and your
 `account_id` in `worker/wrangler.toml`, `wrangler deploy`, then update `AI_BASE` in `site/app.js`,
 `REQUESTED_TICKERS_URL` in `scripts/fetch_data.py` and `ALLOWED_ORIGINS` if the site moves.
+
+**Research Analyst** (`/research`, `worker/research.js`) runs 7 calls in sequence on the same model: five streamed
+sections (380 max tokens each; each gets only its fact groups, e.g. valuation = identity + valuation + peers, the
+technical section also the candidate levels), the scenarios (JSON, 420 max tokens, retried once; targets must be
+between 0.2× and 5× the price, sorted bear < base < bull, probabilities normalized to 100) and the verdict (JSON,
+700 max tokens, retried once; it sees every fact, the levels, the first 650 characters of each section and the
+scenarios; unknown level IDs are dropped, the fair value must be within 0.2×–5× the price). The prompts: use only the
+facts and quote them, never invent data, plain English, be decisive, no disclaimers; the verdict is told to pick a stop
+inside the band the debate's check accepts. Measured cost (Workers AI usage, in the `done` event and logged): **about
+136–151 neurons per report** (≈200 when a JSON step needs its retry), 31–61 s.
 
 **Weekly portfolio debate** (`worker/weekly.js`):
 

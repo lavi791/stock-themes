@@ -4,6 +4,7 @@
    POST /analyze-image     a screenshot/photo of any price chart -> what it shows + a technical verdict (vision model)
    POST /chat              "The Value Coach": a chat persona inspired by Warren Buffett's investing ideas (SSE stream)
    POST /debate            "AI Debate": Defender vs Attacker (2 rounds each) then a Judge's JSON verdict with stop/targets (SSE stream)
+   POST /research          "🔬 Research Analyst": a sectioned research note + scenarios + verdict with stop/targets (research.js, SSE)
    POST /request-ticker    {ticker}: ask for a ticker to be added on the next hourly data refresh
    GET  /requested-tickers the requested tickers (public, read by scripts/fetch_data.py)
    GET  /health
@@ -16,6 +17,7 @@
    per-IP hourly cap; images are never stored or logged. No secrets. */
 
 import { WeeklyHub, handleWeekly, handleWeeklyAdmin, weeklyCron, WEEKLY_CRON } from './weekly.js';
+import { handleResearch, RESEARCH } from './research.js';
 export { WeeklyHub };
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';            // Gemma 4 26B (MoE, 4B active): good writing, cheap
@@ -26,6 +28,7 @@ const FALLBACK_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct'; // used only i
 // Neurons per token (Workers AI price / $0.011 per 1,000 neurons). Gemma 4: $0.10/M in, $0.30/M out.
 const NEURONS_IN = 0.1 / 0.011 / 1000;   // ≈ 0.0091 per input token
 const NEURONS_OUT = 0.3 / 0.011 / 1000;  // ≈ 0.0273 per output token
+export { MODEL, NEURONS_IN, NEURONS_OUT }; // (research.js)
 
 const LIMITS = {
   ipPerHour: 30,          // AI calls per IP per hour
@@ -73,7 +76,7 @@ function corsHeaders(origin, env, open) {
 function json(data, status, cors, extra) {
   return new Response(JSON.stringify(data), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors, extra) });
 }
-const fail = (status, code, message, cors) => json({ ok: false, error: code, message }, status, cors);
+export const fail = (status, code, message, cors) => json({ ok: false, error: code, message }, status, cors);
 
 const today = () => new Date().toISOString().slice(0, 10);
 const hourKey = () => new Date().toISOString().slice(0, 13);
@@ -81,11 +84,11 @@ async function sha(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-const clean = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
-const r2 = (v) => (Math.abs(v) >= 100 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
+export const clean = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+export const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+export const r2 = (v) => (Math.abs(v) >= 100 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
 
-async function readJson(req, maxBytes) {
+export async function readJson(req, maxBytes) {
   const max = maxBytes || LIMITS.bodyBytes;
   const len = +(req.headers.get('Content-Length') || 0);
   if (len > max) return { error: 'too_large' };
@@ -96,11 +99,12 @@ async function readJson(req, maxBytes) {
 
 // ---------------------------------------------------------------- rate limits (one KV write per AI call)
 const limitOf = (env, name, key) => { const v = parseInt(env[name], 10); return Number.isFinite(v) && v >= 0 ? v : LIMITS[key]; };
+const researchLimit = (env, name, key) => { const v = parseInt(env[name], 10); return Number.isFinite(v) && v >= 0 ? v : RESEARCH[key]; };
 /** Apply one AI call to the day's usage record. Returns an error {code, message} or null (and mutates u).
     kind 'image' counts as `lim.weight` calls and also against the per-IP image cap (me.ic, reset hourly). */
 function applyCharge(u, id, hour, est, lim, kind) {
   u.ips = u.ips || {};
-  const w = kind === 'image' ? Math.max(1, lim.weight || 1) : kind === 'debate' || kind === 'weekly' ? Math.max(1, lim.debateWeight || 5) : 1;
+  const w = kind === 'image' ? Math.max(1, lim.weight || 1) : kind === 'debate' || kind === 'weekly' ? Math.max(1, lim.debateWeight || 5) : kind === 'research' ? Math.max(1, lim.researchWeight || 7) : 1;
   if (kind === 'weekly') {
     // The weekly portfolio debate (weekly.js): no per-IP limits, but it must leave `weeklyReserve` neurons of the
     // daily cap for the person's own use of the site that day. It stops (and resumes tomorrow) when it can't fit.
@@ -113,14 +117,16 @@ function applyCharge(u, id, hour, est, lim, kind) {
     return { code: 'daily_cap', message: 'The AI has used up today’s free allowance. It resets at midnight UTC, so please try again tomorrow.' };
   }
   const me = u.ips[id] || { d: 0, h: hour, hc: 0 };
-  if (me.h !== hour) { me.h = hour; me.hc = 0; me.ic = 0; me.dc = 0; }
+  if (me.h !== hour) { me.h = hour; me.hc = 0; me.ic = 0; me.dc = 0; me.rc = 0; }
   if (kind === 'image' && (me.ic || 0) >= lim.imgPerHour) return { code: 'rate_limited', message: `You’ve analyzed ${lim.imgPerHour} chart images this hour. Please try again a bit later.` };
   if (kind === 'debate' && (me.dc || 0) >= lim.debatePerHour) return { code: 'rate_limited', message: `You’ve run ${lim.debatePerHour} AI debates this hour. Please try again a bit later.` };
-  if (me.hc + w > lim.perHour) return { code: 'rate_limited', message: `You’ve reached ${lim.perHour} AI requests this hour${w > 1 ? ' (' + (kind === 'debate' ? 'a debate' : 'a chart image') + ' counts as ' + w + ')' : ''}. Please try again a bit later.` };
+  if (kind === 'research' && (me.rc || 0) >= (lim.researchPerHour || 4)) return { code: 'rate_limited', message: `You’ve run ${lim.researchPerHour || 4} research reports this hour. Please try again a bit later.` };
+  if (me.hc + w > lim.perHour) return { code: 'rate_limited', message: `You’ve reached ${lim.perHour} AI requests this hour${w > 1 ? ' (' + (kind === 'debate' ? 'a debate' : kind === 'research' ? 'a research report' : 'a chart image') + ' counts as ' + w + ')' : ''}. Please try again a bit later.` };
   if (me.d + w > lim.perDay) return { code: 'rate_limited', message: `You’ve reached ${lim.perDay} AI requests today. Please come back tomorrow.` };
   me.d += w; me.hc += w;
   if (kind === 'image') me.ic = (me.ic || 0) + 1;
   if (kind === 'debate') me.dc = (me.dc || 0) + 1;
+  if (kind === 'research') { me.rc = (me.rc || 0) + 1; u.research = (u.research || 0) + 1; }
   u.ips[id] = me;
   u.calls += w;
   u.neurons = Math.round((u.neurons + est) * 10) / 10;
@@ -136,7 +142,7 @@ export class UsageCounter {
     const day = body ? body.day : new URL(req.url).searchParams.get('day');
     const key = 'usage:' + day;
     const u = (await this.state.storage.get(key)) || { calls: 0, neurons: 0, ips: {} };
-    if (!body) return Response.json({ calls: u.calls, neurons: u.neurons, weekly: u.weekly || 0 });
+    if (!body) return Response.json({ calls: u.calls, neurons: u.neurons, weekly: u.weekly || 0, research: u.research || 0 });
     const err = applyCharge(u, body.id, body.hour, body.est, body.lim, body.kind);
     if (err) return Response.json({ error: err });
     await this.state.storage.put(key, u);
@@ -152,12 +158,13 @@ async function usageToday(env) {
   return (await env.KV.get('usage:' + today(), { type: 'json' })) || { calls: 0, neurons: 0 };
 }
 
-async function chargeAi(env, ip, estNeurons, cors, kind) {
+export async function chargeAi(env, ip, estNeurons, cors, kind) {
   const lim = {
     perHour: limitOf(env, 'AI_PER_IP_HOUR', 'ipPerHour'), perDay: limitOf(env, 'AI_PER_IP_DAY', 'ipPerDay'),
     dayNeurons: limitOf(env, 'DAILY_NEURONS', 'dailyNeurons'), dayCalls: limitOf(env, 'DAILY_CALLS', 'dailyCalls'),
     imgPerHour: limitOf(env, 'IMAGE_PER_IP_HOUR', 'imagePerIpHour'), weight: limitOf(env, 'IMAGE_WEIGHT', 'imageWeight'),
     debatePerHour: limitOf(env, 'DEBATE_PER_IP_HOUR', 'debatePerIpHour'), debateWeight: limitOf(env, 'DEBATE_WEIGHT', 'debateWeight'),
+    researchPerHour: researchLimit(env, 'RESEARCH_PER_IP_HOUR', 'perIpHour'), researchWeight: researchLimit(env, 'RESEARCH_WEIGHT', 'weight'),
   };
   if (env.BURST) {
     try {
@@ -201,7 +208,7 @@ export async function chargeWeekly(env, estNeurons) {
 const estimate = (inChars, maxOut) => (inChars / 3.5) * NEURONS_IN + maxOut * NEURONS_OUT;
 
 // ---------------------------------------------------------------- AI calls
-async function runModel(env, messages, opts) {
+export async function runModel(env, messages, opts) {
   const input = Object.assign({ messages, max_tokens: opts.maxTokens, temperature: opts.temperature == null ? 0.6 : opts.temperature, stream: !!opts.stream }, opts.extra);
   try {
     return { model: MODEL, out: await env.AI.run(MODEL, Object.assign({ chat_template_kwargs: { enable_thinking: false } }, input)) };
@@ -215,7 +222,7 @@ async function runModel(env, messages, opts) {
     }
   }
 }
-const textOf = (out) => (out && (out.response != null ? out.response : out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content)) || '';
+export const textOf = (out) => (out && (out.response != null ? out.response : out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content)) || '';
 
 /** Turn the model's SSE (OpenAI-style chunks or legacy {response}) into a compact stream: data: {"t": "..."} ... data: {"done": true} */
 function relay(upstream, model) {
@@ -476,7 +483,7 @@ function sniffImage(b64) {
   return null;
 }
 /** Pull the JSON object out of the model's reply (tolerates code fences or stray text). */
-function parseJsonReply(text) {
+export function parseJsonReply(text) {
   const t = String(text || '').replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '');
   const i = t.indexOf('{'), j = t.lastIndexOf('}');
   if (i < 0 || j <= i) return null;
@@ -632,7 +639,7 @@ function debateFactsText(facts) {
   }
   return lines.join('\n');
 }
-function debateLevels(raw) {
+export function debateLevels(raw) {
   const out = { stops: [], targets: [], entries: [], rr: [] };
   const grab = (arr, prefix) => (Array.isArray(arr) ? arr : []).slice(0, 8)
     .filter((l) => l && typeof l.id === 'string' && LEVEL_ID_RE.test(l.id) && l.id[0] === prefix && isNum(l.price) && l.price > 0)
@@ -644,7 +651,7 @@ function debateLevels(raw) {
   }
   return out;
 }
-function levelsText(lv, cur) {
+export function levelsText(lv, cur) {
   const p = (v) => cur + r2(v);
   const L = ['Stop-loss candidates (pick one by ID):'];
   lv.stops.forEach((l) => L.push(`- ${l.id}: ${p(l.price)} (${l.rule})`));
@@ -690,7 +697,7 @@ function normalizeJudge(j, lv, owned) {
 }
 
 /** Neurons for one call (neuronsOf.measured counts calls where Workers AI reported token usage): Workers AI usage if reported, else tokens x price, else a character estimate. */
-function neuronsOf(usage, inChars, outChars) {
+export function neuronsOf(usage, inChars, outChars) {
   if (usage && (isNum(usage.neurons) || isNum(usage.prompt_tokens))) neuronsOf.measured++;
   if (usage && isNum(usage.neurons)) return usage.neurons;
   if (usage && isNum(usage.prompt_tokens)) return usage.prompt_tokens * NEURONS_IN + (usage.completion_tokens || 0) * NEURONS_OUT;
@@ -700,7 +707,7 @@ function neuronsOf(usage, inChars, outChars) {
 neuronsOf.measured = 0;
 
 /** Run one streamed model call, forwarding each token; returns {text, usage, model}. */
-async function streamTurn(env, messages, maxTokens, temperature, onToken) {
+export async function streamTurn(env, messages, maxTokens, temperature, onToken) {
   if (!onToken) { // background runs (the weekly portfolio debate): one plain call, usage comes back with it
     const r = await runModel(env, messages, { maxTokens, temperature });
     return { text: textOf(r.out), usage: r.out && r.out.usage, model: r.model };
@@ -886,8 +893,9 @@ export default {
             limits: { ai_per_ip_per_hour: limitOf(env, 'AI_PER_IP_HOUR', 'ipPerHour'), ai_per_ip_per_day: limitOf(env, 'AI_PER_IP_DAY', 'ipPerDay'), daily_neurons: limitOf(env, 'DAILY_NEURONS', 'dailyNeurons'), daily_calls: limitOf(env, 'DAILY_CALLS', 'dailyCalls'), requested_tickers_max: LIMITS.tickersMax,
               image_per_ip_per_hour: limitOf(env, 'IMAGE_PER_IP_HOUR', 'imagePerIpHour'), image_weight: limitOf(env, 'IMAGE_WEIGHT', 'imageWeight'), image_max_base64_chars: LIMITS.imageChars,
               debate_per_ip_per_hour: limitOf(env, 'DEBATE_PER_IP_HOUR', 'debatePerIpHour'), debate_weight: limitOf(env, 'DEBATE_WEIGHT', 'debateWeight'),
+              research_per_ip_per_hour: researchLimit(env, 'RESEARCH_PER_IP_HOUR', 'perIpHour'), research_weight: researchLimit(env, 'RESEARCH_WEIGHT', 'weight'),
               weekly_reserve_neurons: limitOf(env, 'WEEKLY_RESERVE', 'weeklyReserve') },
-            weekly: { cron: WEEKLY_CRON, debates_today: u.weekly || 0 },
+            weekly: { cron: WEEKLY_CRON, debates_today: u.weekly || 0 }, research_today: u.research || 0,
             time: new Date().toISOString() }, 200, cors);
         }
         if (path === '/requested-tickers') return await handleRequested(env, cors);
@@ -902,6 +910,7 @@ export default {
       if (path === '/analyze-chart') return await handleAnalyze(req, env, ip, cors);
       if (path === '/analyze-image') return await handleImage(req, env, ip, cors);
       if (path === '/debate') return await handleDebate(req, env, ip, cors);
+      if (path === '/research') return await handleResearch(req, env, ip, cors);
       if (path === '/request-ticker') return await handleRequestTicker(req, env, ip, cors);
       if (path.startsWith('/weekly/')) return await handleWeekly(path, req, env, ip, cors);
       return fail(404, 'not_found', 'Not found.', cors);

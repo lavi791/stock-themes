@@ -13,7 +13,8 @@ Fundamentals (.info: name, market cap, P/E, dividend yield, summary, sector, ETF
 slow, one request per ticker, so they are cached in site/data/fundamentals.json. Tickers missing from the
 cache are always fetched; cached entries older than FUND_TTL_H are refreshed oldest first, at most
 MAX_REFRESH per run, so an hourly run stays short and every ticker is refreshed about once a day.
-News is fetched only for theme stocks and cached for NEWS_TTL_H.
+News is fetched for theme stocks every NEWS_TTL_H; other stocks (not ETFs) get theirs along with the daily fundamentals
+refresh (one extra request per refreshed stock, for the research report's headlines), kept for NEWS_KEEP_H.
 
 Output:
   site/data/summary.json         everything the tables need, for every ticker (small sparkline only)
@@ -26,7 +27,14 @@ plus extra_tickers.json are added to the universe as the "Added by you" group. T
 listed in summary.json's "added" list with status "not_found". If the Worker can't be reached the run goes on
 without them.
 
-Usage: python3 scripts/fetch_data.py [--max-refresh N] [--skip-fundamentals]
+Research fundamentals ("fin" in the cache and in data/stocks/<T>.json, never in summary.json): TTM revenue, growth,
+margins, cash flow, debt, returns on capital, dividend safety, valuation multiples, analyst targets, and the last 4
+fiscal years of revenue / net income / free cash flow / dividends paid. Read from the same .info call inside the
+cached fundamentals refresh; the annual statements (Ticker.income_stmt / cashflow, two extra requests, plus
+balance_sheet only when .info lacks debt/cash) are refetched at most weekly (FIN_TTL_H). Statements don't need
+Yahoo's crumb, so when .info fails they still refresh the trend and fill the missing fields from the latest fiscal year.
+
+Usage: python3 scripts/fetch_data.py [--max-refresh N] [--skip-fundamentals] [--refresh T,VZ,...]
 """
 import argparse
 import json
@@ -71,6 +79,8 @@ INFO_DELAY = 0.25    # seconds between per-ticker .info calls, to be polite
 FUND_TTL_H = 20      # refresh cached fundamentals older than this many hours...
 MAX_REFRESH = 100    # ...but at most this many per run (tickers missing from the cache don't count)
 NEWS_TTL_H = 3
+NEWS_KEEP_H = 48     # non-theme stocks: headlines from the daily refresh are shown while younger than this
+FIN_TTL_H = 7 * 24   # annual statements (4-year revenue / net income / FCF trend) change once a year: refetch weekly
 SPARK_POINTS = 60
 SUBUNITS = {"ILA": ("ILS", 100), "GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100)}
 
@@ -342,12 +352,15 @@ def calendar_dates(t, info, etf):
 
 
 # ---------------------------------------------------------------- fundamentals
-def fetch_info(tk, is_etf):
+def fetch_info(tk, is_etf, old_fin=None):
     t = yf.Ticker(tk)
     info = t.info or {}
     if not info or (info.get("quoteType") is None and info.get("longName") is None and info.get("shortName") is None):
         raise ValueError("empty info")
     etf = is_etf or info.get("quoteType") == "ETF"
+    # Without Yahoo's crumb (rate-limited) .info can come back with only a handful of keys: flag it, so the
+    # refresh keeps the older cached values for whatever is missing instead of blanking them.
+    partial = len(info) < 40
     dy = num(info.get("dividendYield"))  # recent yfinance: percent (2.24 = 2.24%)
     if dy is None and num(info.get("trailingAnnualDividendYield")):
         dy = num(info.get("trailingAnnualDividendYield")) * 100
@@ -366,6 +379,8 @@ def fetch_info(tk, is_etf):
         "website": info.get("website"),
         **calendar_dates(t, info, etf),
     }
+    if partial:
+        d["partial"] = True
     if etf:
         er = num(info.get("netExpenseRatio"))
         if er is None and num(info.get("annualReportExpenseRatio")) is not None:
@@ -397,14 +412,158 @@ def fetch_info(tk, is_etf):
             "sector": info.get("sector"),
             "employees": info.get("fullTimeEmployees"),
         })
+        fin = financials(tk, t, info, old_fin)
+        if fin:
+            d["fin"] = fin
     return d
 
 
-def refresh_fundamentals(cache, tickers, etf_set, max_refresh):
+# ---------------------------------------------------------------- research fundamentals ("fin")
+def _row(df, *names):
+    """First matching statement row -> {year: value} (NaN dropped), or {}."""
+    if df is None or getattr(df, "empty", True):
+        return {}
+    for n in names:
+        if n in df.index:
+            out = {}
+            for col, v in df.loc[n].items():
+                v = num(v)
+                if v is not None and hasattr(col, "year"):
+                    out[col.year] = v
+            if out:
+                return out
+    return {}
+
+
+def _pct100(v, d=1):
+    """Yahoo ratio (0.123) -> percent (12.3)."""
+    v = num(v)
+    return None if v is None else round(v * 100, d)
+
+
+def financials(tk, t, info, old):
+    """Compact research fundamentals for a stock. `info` may be {} (the .info call failed): then only the statements
+    are used. `old` = the cached "fin" (its statement trend is kept when it's younger than FIN_TTL_H)."""
+    info = info or {}
+    old = old or {}
+    ccy = info.get("currency")
+    sub = SUBUNITS.get(ccy, (None, 1))[1]  # analyst targets are quoted like the price (agorot for .TA)
+    f = {
+        "ccy": info.get("financialCurrency") or old.get("ccy"),
+        "rev": num(info.get("totalRevenue")), "rev_g": _pct100(info.get("revenueGrowth")),
+        "earn_g": _pct100(info.get("earningsGrowth")),
+        "gm": _pct100(info.get("grossMargins")), "om": _pct100(info.get("operatingMargins")),
+        "nm": _pct100(info.get("profitMargins")),
+        "fcf": num(info.get("freeCashflow")), "ocf": num(info.get("operatingCashflow")),
+        "ebitda": num(info.get("ebitda")),
+        "debt": num(info.get("totalDebt")), "cash": num(info.get("totalCash")),
+        # Yahoo's debtToEquity is in percent (120 = 1.2x)
+        "de": rnd(num(info.get("debtToEquity")) / 100, 2) if num(info.get("debtToEquity")) is not None else None,
+        "cr": rnd(info.get("currentRatio"), 2),
+        "roe": _pct100(info.get("returnOnEquity")), "roa": _pct100(info.get("returnOnAssets")),
+        "div_rate": rnd(num(info.get("dividendRate")) / sub, 4) if num(info.get("dividendRate")) is not None else None,
+        "payout": _pct100(info.get("payoutRatio")),
+        "div5y": rnd(info.get("fiveYearAvgDividendYield"), 2),  # already in percent
+        "eps": rnd(num(info.get("trailingEps")), 3), "feps": rnd(num(info.get("forwardEps")), 3),
+        "peg": rnd(info.get("trailingPegRatio") or info.get("pegRatio"), 2),
+        "ps": rnd(info.get("priceToSalesTrailing12Months"), 2), "pb": rnd(info.get("priceToBook"), 2),
+        "ev_ebitda": rnd(info.get("enterpriseToEbitda"), 2),
+        "shares": num(info.get("sharesOutstanding")),
+        "tgt_mean": rnd(num(info.get("targetMeanPrice")) / sub, 2) if num(info.get("targetMeanPrice")) else None,
+        "tgt_high": rnd(num(info.get("targetHighPrice")) / sub, 2) if num(info.get("targetHighPrice")) else None,
+        "tgt_low": rnd(num(info.get("targetLowPrice")) / sub, 2) if num(info.get("targetLowPrice")) else None,
+        "rec_mean": rnd(info.get("recommendationMean"), 2),
+        "rec_key": info.get("recommendationKey") if info.get("recommendationKey") not in (None, "none") else None,
+        "n_analysts": info.get("numberOfAnalystOpinions"),
+    }
+    if sub != 1:  # per-share figures in agorot -> shekels
+        for k in ("eps", "feps"):
+            if f[k] is not None and info.get("financialCurrency") == ccy:
+                f[k] = rnd(f[k] / sub, 3)
+    if not info:  # .info failed: keep the older .info-based values instead of blanking them
+        for k, v in old.items():
+            if f.get(k) is None and k not in ("years", "years_at"):
+                f[k] = v
+    # annual statements: last 4 fiscal years, refetched at most weekly
+    years, years_at = old.get("years"), old.get("years_at")
+    if not years or age_hours(years_at) > FIN_TTL_H:
+        try:
+            inc, cf = t.income_stmt, t.cashflow
+            rev = _row(inc, "Total Revenue", "Operating Revenue")
+            ni = _row(inc, "Net Income Common Stockholders", "Net Income")
+            gp, op = _row(inc, "Gross Profit"), _row(inc, "Operating Income", "Total Operating Income As Reported")
+            fcf = _row(cf, "Free Cash Flow")
+            ocf = _row(cf, "Operating Cash Flow")
+            dv = _row(cf, "Cash Dividends Paid", "Common Stock Dividend Paid")
+            ys = sorted(set(rev) | set(ni) | set(fcf), reverse=True)[:4]
+            years = [{k: v for k, v in {"y": y, "rev": rev.get(y), "ni": ni.get(y), "fcf": fcf.get(y),
+                                        "ocf": ocf.get(y), "gp": gp.get(y), "op": op.get(y),
+                                        "div": abs(dv[y]) if y in dv else None}.items() if v is not None}
+                     for y in sorted(ys)]
+            years = [y for y in years if len(y) > 1] or None
+            years_at = iso(now_utc())
+            if any(f[k] is None for k in ("debt", "cash", "de", "cr", "roe", "roa")):
+                try:
+                    bs = t.balance_sheet
+                    if years:
+                        years[-1].update({k: v for k, v in {
+                            "debt": _row(bs, "Total Debt").get(years[-1]["y"]),
+                            "cash": _row(bs, "Cash Cash Equivalents And Short Term Investments",
+                                         "Cash And Cash Equivalents").get(years[-1]["y"]),
+                            "eq": _row(bs, "Stockholders Equity", "Common Stock Equity").get(years[-1]["y"]),
+                            "assets": _row(bs, "Total Assets").get(years[-1]["y"]),
+                            "ca": _row(bs, "Current Assets").get(years[-1]["y"]),
+                            "cl": _row(bs, "Current Liabilities").get(years[-1]["y"]),
+                        }.items() if v is not None})
+                except Exception:  # noqa: BLE001
+                    pass
+        except Exception as e:  # noqa: BLE001
+            log.info("statements %-6s failed: %s", tk, e)
+    if years:
+        f["years"], f["years_at"] = years, years_at
+        last = years[-1]
+        prev = years[-2] if len(years) > 1 else {}
+        basis = []
+        def fill(k, v):
+            if f.get(k) is None and v is not None:
+                f[k] = v
+                basis.append(k)
+        r, n = last.get("rev"), last.get("ni")
+        fill("rev", r)
+        fill("rev_g", pct(r, prev.get("rev")) if r and prev.get("rev") else None)
+        fill("earn_g", pct(n, prev.get("ni")) if n and prev.get("ni") and prev["ni"] > 0 else None)
+        if r:
+            fill("gm", rnd(last["gp"] / r * 100, 1) if last.get("gp") is not None else None)
+            fill("om", rnd(last["op"] / r * 100, 1) if last.get("op") is not None else None)
+            fill("nm", rnd(n / r * 100, 1) if n is not None else None)
+        fill("fcf", last.get("fcf"))
+        fill("ocf", last.get("ocf"))
+        fill("debt", last.get("debt"))
+        fill("cash", last.get("cash"))
+        eq = last.get("eq")
+        fill("de", rnd(last["debt"] / eq, 2) if last.get("debt") is not None and eq and eq > 0 else None)
+        fill("cr", rnd(last["ca"] / last["cl"], 2) if last.get("ca") and last.get("cl") else None)
+        fill("roe", rnd(n / eq * 100, 1) if n is not None and eq and eq > 0 else None)
+        fill("roa", rnd(n / last["assets"] * 100, 1) if n is not None and last.get("assets") else None)
+        fill("payout", rnd(last["div"] / n * 100, 1) if last.get("div") and n and n > 0 else None)
+        if last.get("div") and last.get("fcf") and last["fcf"] > 0:
+            f["fcf_payout"] = rnd(last["div"] / last["fcf"] * 100, 1)  # dividends paid / free cash flow, last FY
+        if basis:
+            f["fy_basis"] = {"year": last["y"], "fields": basis}  # these came from the fiscal year, not TTM
+        elif info and not basis:
+            f.pop("fy_basis", None)
+    f["fin_at"] = iso(now_utc()) if info else old.get("fin_at")
+    return {k: v for k, v in f.items() if v is not None}
+
+
+
+def refresh_fundamentals(cache, tickers, etf_set, max_refresh, force=(), theme_set=frozenset()):
     missing = [t for t in tickers if t not in cache]
-    stale = sorted((t for t in tickers if t in cache and age_hours(cache[t].get("fetched_at")) > FUND_TTL_H),
+    forced = [t for t in force if t in tickers and t not in missing]
+    stale = sorted((t for t in tickers if t in cache and t not in forced
+                    and age_hours(cache[t].get("fetched_at")) > FUND_TTL_H),
                    key=lambda t: cache[t].get("fetched_at") or "")
-    todo = missing + stale[:max_refresh]
+    todo = missing + forced + stale[:max_refresh]
     log.info("fundamentals: %d cached, %d missing, %d stale -> fetching %d", len(tickers) - len(missing),
              len(missing), len(stale), len(todo))
     for attempt in range(2):
@@ -417,15 +576,39 @@ def refresh_fundamentals(cache, tickers, etf_set, max_refresh):
         for i, tk in enumerate(todo):
             if i:
                 time.sleep(INFO_DELAY)
+            old = cache.get(tk, {})
             try:
-                new = fetch_info(tk, tk in etf_set)
-                old = cache.get(tk, {})
+                new = fetch_info(tk, tk in etf_set, old.get("fin"))
+                if new.pop("partial", False) and old:  # keep older values for the fields Yahoo left out
+                    for k, v in old.items():
+                        if new.get(k) is None:
+                            new[k] = v
+                    new["fetched_at"] = old.get("fetched_at")  # so the next run tries again
+                    if isinstance(old.get("fin"), dict) and isinstance(new.get("fin"), dict):
+                        for k, v in old["fin"].items():
+                            new["fin"].setdefault(k, v)
                 if "news" in old:  # keep the news cache across fundamentals refreshes
                     new["news"], new["news_at"] = old["news"], old.get("news_at")
+                if new.get("type") == "stock" and tk not in theme_set:  # theme stocks: refresh_news, every 3 h
+                    try:
+                        new["news"], new["news_at"] = parse_news(yf.Ticker(tk).news), iso(now_utc())
+                    except Exception as e:  # noqa: BLE001
+                        log.info("news %-6s failed: %s", tk, e)
                 cache[tk] = new
             except Exception as e:  # noqa: BLE001
                 failed.append(tk)
                 log.info("info %-6s failed: %s", tk, e)
+                # The statements don't need Yahoo's crumb: refresh the research trend for a cached stock anyway.
+                if old and old.get("type") == "stock" and tk not in etf_set and attempt == 1:
+                    try:
+                        tt = yf.Ticker(tk)
+                        fin = financials(tk, tt, {}, old.get("fin"))
+                        if fin:
+                            old["fin"] = fin
+                        if tk not in theme_set:  # the news endpoint doesn't need the crumb either
+                            old["news"], old["news_at"] = parse_news(tt.news), iso(now_utc())
+                    except Exception:  # noqa: BLE001
+                        pass
             if (i + 1) % 100 == 0:
                 log.info("fundamentals: %d/%d", i + 1, len(todo))
         todo = failed
@@ -472,6 +655,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-refresh", type=int, default=MAX_REFRESH, help="max stale fundamentals to refresh")
     ap.add_argument("--skip-fundamentals", action="store_true", help="prices only, reuse the cache as is")
+    ap.add_argument("--refresh", default="", help="comma-separated tickers whose fundamentals are refetched now")
     args = ap.parse_args()
     t0 = time.time()
 
@@ -528,7 +712,9 @@ def main():
 
     # 2) fundamentals + news (cached)
     if not args.skip_fundamentals:
-        refresh_fundamentals(cache, [t for t in universe if t in metrics], set(etf_of), args.max_refresh)
+        force = [x.strip().upper() for x in args.refresh.split(",") if x.strip()]
+        refresh_fundamentals(cache, [t for t in universe if t in metrics], set(etf_of), args.max_refresh, force,
+                             frozenset(theme_tks))
         refresh_news(cache, [t for t in theme_tks if t in metrics])
     t_fund = time.time() - t0 - t_prices
 
@@ -597,7 +783,8 @@ def main():
             "employees": f.get("employees"), "forward_pe": f.get("forward_pe"), "beta": f.get("beta"),
             "sub_industry": sp and sp["sub_industry"], "fund_family": f.get("fund_family"),
             "holdings": f.get("holdings"),
-            "news": f.get("news") if tk in themes_of else None,
+            "fin": f.get("fin"),  # research fundamentals + 4-year trend (detail file only, not summary.json)
+            "news": f.get("news") if tk in themes_of or (not etf and age_hours(f.get("news_at")) < NEWS_KEEP_H) else None,
             "fundamentals_at": f.get("fetched_at"),
         }.items() if v is not None}
 

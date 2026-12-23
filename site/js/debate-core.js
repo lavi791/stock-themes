@@ -20,6 +20,7 @@
   const sgn = (v, d = 1) => (isNum(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%' : '—');
   const big = (v, sym) => {
     if (!isNum(v)) return null;
+    if (v < 0) return '−' + big(-v, sym);
     for (const [n, u] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) if (Math.abs(v) >= n) return sym + (v / n).toFixed(v / n >= 100 ? 0 : 1) + u;
     return sym + Math.round(v).toLocaleString('en-US');
   };
@@ -246,5 +247,139 @@
     return plan;
   }
 
-  return { HORIZON, isNum, symOf, r2, px, pct, sgn, big, daysUntil, rsi14, atrLike, swingLevels, maxDrawdown, buildPack, resolvePlan };
+  // ---------- 🔬 Research report (js/research.js + the Worker's POST /research) ----------
+  /** Peers for the research report: same industry first, then same sector, same currency only (so P/E, yield and 1Y
+      return compare like with like), stocks only, ranked by market-cap closeness (|log(cap / cap0)|). Share-class
+      twins (same name, e.g. GOOG/GOOGL) are skipped. stocks = summary.json's `stocks` map. */
+  function pickPeers(tk, stocks, max = 5) {
+    const s = stocks && stocks[tk];
+    if (!s || s.type === 'etf' || !isNum(s.market_cap) || s.market_cap <= 0) return [];
+    const base = (n) => String(n || '').toLowerCase().replace(/[.,]|\b(inc|corp|corporation|co|ltd|plc|class [a-c]|holdings?)\b/g, '').replace(/\s+/g, ' ').trim();
+    const me = base(s.name), cur = s.currency || 'USD';
+    const pool = Object.values(stocks).filter((x) => x && x.ticker !== tk && x.type !== 'etf' && isNum(x.market_cap) && x.market_cap > 0 && isNum(x.price) && (x.currency || 'USD') === cur && base(x.name) !== me);
+    const dist = (x) => Math.abs(Math.log(x.market_cap / s.market_cap));
+    const tier = (f) => pool.filter(f).sort((a, b) => dist(a) - dist(b));
+    const out = [], names = new Set([me]);
+    const take = (arr, limit) => { for (const x of arr) { if (out.length >= limit) break; const n = base(x.name); if (names.has(n) || out.includes(x)) continue; names.add(n); out.push(x); } };
+    if (s.industry) take(tier((x) => x.industry === s.industry), max);
+    if (out.length < 4 && s.sector) take(tier((x) => x.sector === s.sector), Math.max(4, Math.min(max, out.length + 4)));
+    return out.slice(0, max);
+  }
+  const median = (a) => { const v = a.filter(isNum).sort((x, y) => x - y); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+  const pctTxt = (v, d = 1) => (isNum(v) ? v.toFixed(d) + '%' : null);
+  /** Price on or before an ISO date from [[date, close], ...] (sorted). */
+  const cur0 = (s) => s.currency || 'USD';
+  const closeAt = (pts, iso) => { let v = null; for (const p of pts || []) { if (p[0] <= iso) v = p[1]; else break; } return isNum(v) ? v : null; };
+
+  /** The research facts pack: the debate pack (same levels, same checks) plus fundamentals, the 4-year trend, valuation
+      vs peers and vs its own history, scenario anchors and the headlines. Every fact is [label, value, groups]; groups
+      ("id biz fin val tech news peer scen") tell the Worker which report step gets which lines, to keep each prompt short.
+      peers = [{s, d}] (summary row + detail file), from pickPeers. */
+  function buildResearchPack(tk, s, d, ins, horizon, ownedAt, peers) {
+    const pack = buildPack(tk, s, d, ins, horizon, ownedAt);
+    const det = d || {}, sym = pack.sym, P = pack.price, etf = pack.etf;
+    const f = Object.assign({}, det.fin || {});
+    // EPS missing (Yahoo's .info unavailable): implied by the price and the P/E the site already has
+    if (!isNum(f.feps) && isNum(det.forward_pe) && det.forward_pe > 0) { f.feps = r2(P / det.forward_pe); f.feps_implied = true; }
+    if (!isNum(f.eps) && isNum(s.pe) && s.pe > 0) { f.eps = r2(P / s.pe); f.eps_implied = true; }
+    const fsym = f.ccy ? symOf(f.ccy) : sym;
+    const G = {
+      Name: 'id', Currency: 'id', Price: 'id', Returns: 'id tech', Sector: 'id', 'Market cap': 'id val', 'P/E (trailing)': 'val scen',
+      'Forward P/E': 'val scen', 'Dividend yield': 'fin val', Beta: 'tech', 'Site themes': 'biz', 'What it does': 'biz', 'Good point': 'biz',
+      'Risk point': 'biz news', 'Moving averages': 'tech', Trend: 'tech', 'RSI(14)': 'tech', '52-week range': 'tech scen', 'ATR(14) (avg daily move)': 'tech',
+      'Support (recent swing lows)': 'tech', 'Resistance (recent swing highs)': 'tech', 'Max drawdown (1 year)': 'tech', 'Next earnings': 'news',
+      'Next dividend payment': 'news fin', 'User already owns it': 'id', 'ETF category': 'id biz', 'Expense ratio': 'val', 'Assets under management': 'val',
+    };
+    const F = [];
+    const add = (k, v, g) => { if (v != null && v !== '' && !(typeof v === 'number' && !isNum(v))) F.push([k, v, g]); };
+    pack.facts.forEach(([k, v]) => {
+      if (k === 'What it does' && det.summary) v = String(det.summary).slice(0, 600);
+      add(k, v, /^Headline/.test(k) ? 'news' : G[k] || 'id');
+    });
+    if (!etf) {
+      add('Industry detail', [det.sub_industry, det.exchange && 'listed on ' + det.exchange, isNum(det.employees) && det.employees.toLocaleString('en-US') + ' employees'].filter(Boolean).join(' · '), 'biz');
+      const basis = f.fy_basis && Array.isArray(f.fy_basis.fields) ? f.fy_basis : null;
+      const tag = (k) => (basis && basis.fields.includes(k) ? ` (fiscal ${basis.year})` : ' (trailing 12 months)');
+      add('Revenue', isNum(f.rev) ? `${big(f.rev, fsym)}${tag('rev')}${isNum(f.rev_g) ? `, growth ${sgn(f.rev_g)} year over year` : ''}` : null, 'fin biz scen');
+      add('Earnings growth', isNum(f.earn_g) ? `${sgn(f.earn_g)} year over year${tag('earn_g')}` : null, 'fin scen');
+      add('Margins', [isNum(f.gm) && `gross ${pctTxt(f.gm)}`, isNum(f.om) && `operating ${pctTxt(f.om)}`, isNum(f.nm) && `net ${pctTxt(f.nm)}`].filter(Boolean).join(', ') + (isNum(f.nm) ? tag('nm') : ''), 'fin val');
+      if (isNum(f.fcf) || isNum(f.ocf)) add('Cash flow', [isNum(f.ocf) && `operating cash flow ${big(f.ocf, fsym)}`, isNum(f.fcf) && `free cash flow ${big(f.fcf, fsym)}`, isNum(f.fcf) && isNum(f.rev) && f.rev > 0 && `FCF margin ${pctTxt((f.fcf / f.rev) * 100)}`].filter(Boolean).join(', ') + tag('fcf'), 'fin');
+      if (isNum(f.debt) || isNum(f.cash)) {
+        const net = isNum(f.debt) && isNum(f.cash) ? f.debt - f.cash : null;
+        add('Debt & cash', [isNum(f.debt) && `total debt ${big(f.debt, fsym)}`, isNum(f.cash) && `cash ${big(f.cash, fsym)}`, isNum(net) && `net debt ${big(net, fsym)}`, isNum(net) && isNum(f.ebitda) && f.ebitda > 0 && `net debt / EBITDA ${(net / f.ebitda).toFixed(1)}x`].filter(Boolean).join(', ') + tag('debt'), 'fin');
+      }
+      add('Balance sheet ratios', [isNum(f.de) && `debt/equity ${f.de.toFixed(2)}x`, isNum(f.cr) && `current ratio ${f.cr.toFixed(2)}`].filter(Boolean).join(', ') || null, 'fin');
+      add('Returns on capital', [isNum(f.roe) && `ROE ${pctTxt(f.roe)}`, isNum(f.roa) && `ROA ${pctTxt(f.roa)}`].filter(Boolean).join(', ') || null, 'fin');
+      const yrs = Array.isArray(f.years) ? f.years.filter((y) => y && isNum(y.y)) : [];
+      const lastDiv = yrs.length ? yrs[yrs.length - 1] : null;
+      add('Dividend safety', [isNum(f.div_rate) && f.div_rate > 0 && `${px(f.div_rate, sym)} a share a year`, isNum(f.payout) && `payout ratio ${pctTxt(f.payout)} of earnings`, isNum(f.fcf_payout) && lastDiv && `dividends paid ${big(lastDiv.div, fsym)} = ${pctTxt(f.fcf_payout)} of free cash flow (fiscal ${lastDiv.y})`, isNum(f.div5y) && `5-year average yield ${pctTxt(f.div5y, 2)}`].filter(Boolean).join(', ') || null, 'fin val');
+      const yl = (k) => (yrs.some((y) => isNum(y[k])) ? yrs.map((y) => `${y.y} ${isNum(y[k]) ? big(y[k], fsym) : 'n/a'}`).join(', ') : null);
+      add('Revenue by fiscal year', yl('rev'), 'fin scen');
+      add('Net income by fiscal year', yl('ni'), 'fin');
+      add('Free cash flow by fiscal year', yl('fcf'), 'fin');
+      add('Valuation multiples', [isNum(f.peg) && `PEG ${f.peg.toFixed(2)}`, isNum(f.ps) && `price/sales ${f.ps.toFixed(2)}`, isNum(f.pb) && `price/book ${f.pb.toFixed(2)}`, isNum(f.ev_ebitda) && `EV/EBITDA ${f.ev_ebitda.toFixed(1)}`].filter(Boolean).join(', ') || null, 'val');
+      add('Earnings per share', [isNum(f.eps) && `trailing ${px(f.eps, sym)}${f.eps_implied ? ' (price ÷ P/E)' : ''}`, isNum(f.feps) && `forward (next year, analysts) ${px(f.feps, sym)}${f.feps_implied ? ' (price ÷ forward P/E)' : ''}`].filter(Boolean).join(', ') || null, 'val scen');
+      if (isNum(f.tgt_mean)) add('Analyst price targets', `mean ${px(f.tgt_mean, sym)} (${sgn(pct(f.tgt_mean, P))} vs price)${isNum(f.tgt_low) ? `, low ${px(f.tgt_low, sym)} (${sgn(pct(f.tgt_low, P))})` : ''}${isNum(f.tgt_high) ? `, high ${px(f.tgt_high, sym)} (${sgn(pct(f.tgt_high, P))})` : ''}${isNum(f.n_analysts) ? `, ${f.n_analysts} analysts` : ''}`, 'val scen');
+      if (isNum(f.rec_mean) || f.rec_key) add('Analyst rating', `${f.rec_key ? String(f.rec_key).replace(/_/g, ' ') : ''}${isNum(f.rec_mean) ? ` (${f.rec_mean.toFixed(2)} on a 1 = strong buy … 5 = sell scale)` : ''}`.trim(), 'val');
+      // vs its own history: approximate P/E at each fiscal year-end = year-end price ÷ (net income ÷ today's share count)
+      const w5 = det.history_5y_weekly || [];
+      const shares = isNum(f.shares) && f.shares > 0 ? f.shares : isNum(s.market_cap) && s.market_cap > 0 && (!f.ccy || f.ccy === cur0(s)) ? s.market_cap / P : null;
+      if (shares && w5.length) {
+        const h = yrs.filter((y) => isNum(y.ni) && y.ni > 0).map((y) => { const c = closeAt(w5, `${y.y}-12-31`); return isNum(c) && w5[0][0] <= `${y.y}-12-31` ? `${y.y} ${(c / (y.ni / shares)).toFixed(1)}` : null; }).filter(Boolean);
+        if (h.length >= 2) add('Own history: approx. P/E at fiscal year-ends', h.join(', ') + ' (year-end price ÷ net income per current share)', 'val');
+      }
+      if (isNum(f.div5y) && isNum(s.dividend_yield) && s.dividend_yield > 0) add('Own history: yield vs 5-year average', `${s.dividend_yield.toFixed(2)}% now vs ${f.div5y.toFixed(2)}% average (a higher yield than usual = cheaper than usual, or more risk)`, 'val');
+      if (w5.length > 50) { const v = w5.map((p) => p[1]).filter(isNum); add('Own history: 5-year price range', `low ${px(Math.min(...v), sym)}, high ${px(Math.max(...v), sym)}; price is ${sgn(pct(P, Math.max(...v)))} from the 5-year high`, 'val tech'); }
+    }
+    // peers
+    const rows = (peers || []).map(({ s: ps, d: pd }) => {
+      const pf = (pd && pd.fin) || {};
+      return { tk: ps.ticker, name: ps.name, cap: ps.market_cap, pe: ps.pe, fpe: pd && pd.forward_pe, dy: ps.dividend_yield, r1y: ps.return_1y, nm: pf.nm, om: pf.om, rev_g: pf.rev_g, ev_ebitda: pf.ev_ebitda };
+    });
+    if (rows.length) {
+      const self = { tk, name: s.name, cap: s.market_cap, pe: s.pe, fpe: det.forward_pe, dy: s.dividend_yield, r1y: s.return_1y, nm: f.nm, om: f.om, rev_g: f.rev_g, ev_ebitda: f.ev_ebitda, self: true };
+      const line = (r) => [`market cap ${big(r.cap, sym) || 'n/a'}`, `P/E ${isNum(r.pe) ? r.pe.toFixed(1) : 'n/a'}`, isNum(r.fpe) && `fwd P/E ${r.fpe.toFixed(1)}`, `yield ${isNum(r.dy) ? r.dy.toFixed(2) + '%' : '0%'}`, `1Y ${sgn(r.r1y)}`, isNum(r.om) && `op. margin ${pctTxt(r.om)}`, isNum(r.nm) && `net margin ${pctTxt(r.nm)}`, isNum(r.rev_g) && `rev. growth ${sgn(r.rev_g)}`].filter(Boolean).join(', ');
+      rows.forEach((r) => add(`Peer ${r.tk}`, `${String(r.name || r.tk).slice(0, 40)}: ${line(r)}`, 'peer'));
+      const med = (k) => median(rows.map((r) => r[k]));
+      // spelled out, so the AI doesn't have to work out which way "cheaper" goes
+      const cmp = (label, mine, theirs, lowGood, d = 1, unit = '') => (isNum(mine) && isNum(theirs) && theirs !== 0 ? `${label} ${mine.toFixed(d)}${unit} vs ${theirs.toFixed(d)}${unit} (${Math.abs(pct(mine, theirs)).toFixed(0)}% ${mine >= theirs ? 'higher' : 'lower'}: ${(mine < theirs) === lowGood ? (lowGood ? 'cheaper' : 'better') : (lowGood ? 'pricier' : 'worse')} than peers)` : null);
+      add(`${tk} vs peer medians`, [cmp('P/E', self.pe, med('pe'), true), cmp('forward P/E', self.fpe, med('fpe'), true), cmp('yield', self.dy, med('dy'), false, 2, '%'), cmp('net margin', self.nm, med('nm'), false, 1, '%'), cmp('operating margin', self.om, med('om'), false, 1, '%')].filter(Boolean).join('; ') || null, 'peer val');
+      add('Peer medians', [isNum(med('pe')) && `P/E ${med('pe').toFixed(1)}`, isNum(med('fpe')) && `fwd P/E ${med('fpe').toFixed(1)}`, isNum(med('dy')) && `yield ${med('dy').toFixed(2)}%`, isNum(med('r1y')) && `1Y ${sgn(med('r1y'))}`, isNum(med('om')) && `op. margin ${pctTxt(med('om'))}`, isNum(med('nm')) && `net margin ${pctTxt(med('nm'))}`].filter(Boolean).join(', ') + ` (${rows.length} peers: ${rows.map((r) => r.tk).join(', ')})`, 'peer val scen');
+      pack.peers = [self].concat(rows);
+    } else pack.peers = [];
+    // scenario anchors: prices implied by the numbers above (the scenario step must build its targets from these)
+    const anc = [];
+    if (isNum(f.tgt_low)) anc.push(`analyst low ${px(f.tgt_low, sym)}`);
+    if (isNum(f.tgt_mean)) anc.push(`analyst mean ${px(f.tgt_mean, sym)}`);
+    if (isNum(f.tgt_high)) anc.push(`analyst high ${px(f.tgt_high, sym)}`);
+    const peps = isNum(f.feps) && f.feps > 0 ? f.feps : isNum(f.eps) && f.eps > 0 ? f.eps : null;
+    if (peps && rows.length) {
+      // peer trailing P/Es between 5 and 60 (one-off gains/losses make some meaningless); with 4+ peers the lowest and
+      // highest are trimmed, so one outlier doesn't set a scenario
+      const pes = rows.map((r) => r.pe).filter((v) => isNum(v) && v >= 5 && v <= 60).sort((a, b) => a - b);
+      if (pes.length) {
+        const lo = pes.length >= 4 ? pes[1] : pes[0], hi = pes.length >= 4 ? pes[pes.length - 2] : pes[pes.length - 1], mid = median(pes);
+        const lbl = isNum(f.feps) && f.feps > 0 ? 'forward EPS' : 'trailing EPS';
+        anc.push(`${lbl} ${px(peps, sym)} × low peer P/E ${lo.toFixed(1)} = ${px(peps * lo, sym)}`, `× mid peer P/E ${mid.toFixed(1)} (median of the peers with a P/E of 5–60) = ${px(peps * mid, sym)}`, `× high peer P/E ${hi.toFixed(1)} = ${px(peps * hi, sym)}`);
+      }
+      if (pes.length && isNum(f.eps) && f.eps > 0) anc.push(`bear check: trailing EPS ${px(f.eps, sym)} × lowest peer P/E ${pes[0].toFixed(1)} = ${px(f.eps * pes[0], sym)}`);
+      if (isNum(s.pe) && s.pe > 0 && s.pe < 80) anc.push(`${isNum(f.feps) && f.feps > 0 ? 'forward EPS × its own trailing P/E' : 'trailing EPS × its own P/E'} ${s.pe.toFixed(1)} (the multiple stays the same) = ${px(peps * s.pe, sym)}`);
+    }
+    if (isNum(pack.hi52) && isNum(pack.lo52)) anc.push(`52-week high ${px(pack.hi52, sym)}, 52-week low ${px(pack.lo52, sym)}`);
+    if (anc.length) add('Scenario anchors (12-month price levels implied by the numbers)', anc.join('; '), 'scen');
+    pack.facts = F;
+    pack.fin = f;
+    pack.fpe = isNum(det.forward_pe) ? det.forward_pe : null;
+    pack.years = Array.isArray(f.years) ? f.years : [];
+    pack.kind = 'research';
+    return pack;
+  }
+  /** Research recommendation -> the debate verdict that resolvePlan understands (same checks as the debate). */
+  const RESEARCH_TO_VERDICT = { Buy: 'Buy', 'Wait for a better price': 'Hold / wait', 'Don\u2019t buy / avoid': 'Sell / avoid', "Don't buy / avoid": 'Sell / avoid', Hold: 'Hold / wait', Sell: 'Sell / avoid' };
+  function resolveResearchPlan(pack, v) {
+    const verdict = RESEARCH_TO_VERDICT[v.recommendation] || 'Hold / wait';
+    return resolvePlan(pack, Object.assign({}, v, { verdict }));
+  }
+
+  return { HORIZON, isNum, symOf, r2, px, pct, sgn, big, daysUntil, rsi14, atrLike, swingLevels, maxDrawdown, buildPack, resolvePlan, pickPeers, buildResearchPack, resolveResearchPlan, RESEARCH_TO_VERDICT, median };
 });
