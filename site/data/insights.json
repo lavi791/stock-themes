@@ -27,6 +27,11 @@
       "good": "Revenue up about 45% as its data-center and AI chips gain share; the stock more than doubled this year.",
       "bad": "The stock is expensive (P/E around 96), and it competes with Nvidia and Intel."
     },
+    "ANT": {
+      "does": "Anthropic makes Claude, a family of AI models that businesses and developers use through its API and apps such as Claude Code.",
+      "good": "Revenue is growing extremely fast (about $35 billion over the last year, roughly 11 times a year earlier), and the stock is up about 59% since it listed in November 2026.",
+      "bad": "Still loses money (operating margin about -12%), and at a market value near $2 trillion it trades at about 58 times sales, so expectations are very high."
+    },
     "AVGO": {
       "does": "Broadcom designs chips for networking, wireless and custom AI processors, and owns VMware software.",
       "good": "Very high margins (about 43%) and revenue up strongly as big tech firms buy its custom AI chips.",

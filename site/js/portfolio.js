@@ -1,5 +1,8 @@
 /* 💼 My portfolio (#/portfolio): real holdings the person types in, priced with the site's hourly data.
-   Saved in this browser's localStorage only (st.portfolio.v1); export/import a JSON backup. */
+   Saved in this browser's localStorage only (st.portfolio.v1); export/import a JSON backup.
+   Also cash balances (₪ and $, part of the value and allocation), a ₪ main-currency view by default (a $ toggle), and
+   for a ticker the site has no data for yet, the price from the person's broker screenshot as a labelled fallback
+   (js/portfolio-import.js fills holdings and cash from screenshots). */
 (function () {
   'use strict';
   const ST = window.ST;
@@ -7,11 +10,14 @@
   const { esc, isNum } = ST;
   const K = 'st.portfolio.v1';
 
-  const blank = () => ({ holdings: [], show: 'USD', alloc: 'holding' });
+  const blank = () => ({ holdings: [], cash: { ILS: 0, USD: 0 }, show: 'ILS', alloc: 'holding' });
+  const cleanCash = (c) => ({ ILS: c && +c.ILS > 0 ? Math.round(+c.ILS * 100) / 100 : 0, USD: c && +c.USD > 0 ? Math.round(+c.USD * 100) / 100 : 0 });
   function load() {
     const v = ST.load(K, null);
     const p = Object.assign(blank(), v && typeof v === 'object' ? v : {});
     p.holdings = Array.isArray(p.holdings) ? p.holdings.map(clean).filter(Boolean) : [];
+    p.cash = cleanCash(p.cash);
+    if (!p.showPicked) p.show = 'ILS'; // ₪ is the main currency until the person picks $ themselves
     return p;
   }
   function clean(h) {
@@ -20,38 +26,70 @@
     const shares = +h.shares, price = +h.price;
     if (!ticker || !(shares > 0) || !(price >= 0)) return null;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(h.date || '') ? h.date : null;
-    return { id: String(h.id || ST.uid()), ticker, shares, price, date, currency: h.currency === 'ILS' ? 'ILS' : h.currency === 'USD' ? 'USD' : ST.currencyOf(ticker) };
+    const out = { id: String(h.id || ST.uid()), ticker, shares, price, date, currency: h.currency === 'ILS' ? 'ILS' : h.currency === 'USD' ? 'USD' : ST.currencyOf(ticker) };
+    if (h.name) out.name = String(h.name).slice(0, 80);
+    // price read from a broker screenshot, used only while the site has no data for the ticker
+    const f = h.fallback;
+    if (f && +f.price > 0 && /^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) out.fallback = { price: +f.price, currency: f.currency === 'ILS' ? 'ILS' : 'USD', date: f.date };
+    return out;
   }
   let P = load();
   const save = () => { if (!ST.save(K, P)) ST.toast('Couldn’t save: browser storage is full or blocked'); window.dispatchEvent(new Event('st:portfolio')); }; // js/weekly.js re-syncs
   ST.myTickers.portfolio = () => [...new Set(P.holdings.map((h) => h.ticker))];
-  ST.portfolio = { holdings: () => P.holdings.slice() };
+  ST.portfolio = {
+    holdings: () => P.holdings.slice(),
+    cash: () => Object.assign({}, P.cash),
+    clean,
+    /** Save imported holdings + cash (js/portfolio-import.js). mode 'replace' or 'merge' (same ticker -> updated). */
+    apply(holdings, cash, mode) {
+      const hs = holdings.map(clean).filter(Boolean);
+      if (mode === 'replace') P.holdings = hs;
+      else {
+        const byTk = new Map(hs.map((h) => [h.ticker, h]));
+        const kept = P.holdings.filter((h) => !byTk.has(h.ticker));
+        const dates = new Map(P.holdings.filter((h) => h.date).map((h) => [h.ticker, h.date]));
+        P.holdings = kept.concat(hs.map((h) => (h.date || !dates.has(h.ticker) ? h : Object.assign(h, { date: dates.get(h.ticker) }))));
+      }
+      if (cash) P.cash = mode === 'replace' ? cleanCash(cash) : cleanCash({ ILS: cash.ILS != null ? cash.ILS : P.cash.ILS, USD: cash.USD != null ? cash.USD : P.cash.USD });
+      save();
+      return hs.length;
+    },
+  };
 
   // ---------- numbers ----------
   function rows() {
     const show = P.show;
     const list = P.holdings.map((h) => {
       const s = ST.stock(h.ticker);
-      const px = s && isNum(s.price) ? s.price : null;
+      const fb = !(s && isNum(s.price)) && h.fallback ? h.fallback : null; // price from the screenshot
+      const px = s && isNum(s.price) ? s.price : fb ? ST.convert(fb.price, fb.currency, h.currency) : null;
       const value = px != null ? ST.convert(h.shares * px, h.currency, show) : null;
       const cost = ST.convert(h.shares * h.price, h.currency, show);
       const pl = isNum(value) && isNum(cost) ? value - cost : null;
       const plPct = isNum(pl) && cost > 0 ? (pl / cost) * 100 : null;
       const chg = s && isNum(s.change_1d) ? s.change_1d : null;
       const today = isNum(value) && isNum(chg) ? value - value / (1 + chg / 100) : null;
-      return { h, s, px, value, cost, pl, plPct, chg, today };
+      return { h, s, fb, px, value, cost, pl, plPct, chg, today };
     });
-    const total = list.reduce((a, r) => a + (isNum(r.value) ? r.value : 0), 0);
+    const total = list.reduce((a, r) => a + (isNum(r.value) ? r.value : 0), 0) + (cashValue() || 0);
     list.forEach((r) => { r.weight = isNum(r.value) && total > 0 ? (r.value / total) * 100 : null; });
     return list;
   }
+  /** Cash in the shown currency (₪ + $ converted), or null if a conversion is missing. */
+  function cashValue() {
+    const a = P.cash.ILS ? ST.convert(P.cash.ILS, 'ILS', P.show) : 0, b = P.cash.USD ? ST.convert(P.cash.USD, 'USD', P.show) : 0;
+    return isNum(a) && isNum(b) ? a + b : null;
+  }
+  const hasCash = () => P.cash.ILS > 0 || P.cash.USD > 0;
   function totals(list) {
     const priced = list.filter((r) => isNum(r.value) && isNum(r.cost));
-    const value = priced.reduce((a, r) => a + r.value, 0);
+    const invested = priced.reduce((a, r) => a + r.value, 0);
     const cost = priced.reduce((a, r) => a + r.cost, 0);
     const today = priced.reduce((a, r) => a + (isNum(r.today) ? r.today : 0), 0);
-    const prev = value - today;
-    return { value, cost, pl: value - cost, plPct: cost > 0 ? ((value - cost) / cost) * 100 : null, today, todayPct: prev > 0 ? (today / prev) * 100 : null };
+    const cash = cashValue() || 0;
+    const value = invested + cash;
+    const prev = value - today; // like the broker: today's change against yesterday's whole portfolio, cash included
+    return { value, invested, cash, cost, pl: invested - cost, plPct: cost > 0 ? ((invested - cost) / cost) * 100 : null, today, todayPct: prev > 0 ? (today / prev) * 100 : null };
   }
 
   // ---------- view ----------
@@ -65,32 +103,36 @@
     const list = rows(), t = totals(list), show = P.show;
     const rate = ST.ilsRate();
     const d = ST.data();
-    const form = editing ? formHtml(editing === 'new' ? { ticker: prefill || '', shares: '', price: '', date: ST.today() } : P.holdings.find((h) => h.id === editing)) : '';
+    const form = editing === 'cash' ? cashFormHtml() : editing ? formHtml(editing === 'new' ? { ticker: prefill || '', shares: '', price: '', date: ST.today() } : P.holdings.find((h) => h.id === editing)) : '';
+    const any = P.holdings.length > 0 || hasCash();
+    const shot = ST.portfolioImport ? '<button class="btn" type="button" id="pfShot">📷 Import from screenshot</button>' : '';
     $app.innerHTML = `
       <div class="page-head">
         <div><h1>💼 My portfolio</h1><p>What you really own, priced with the site’s data (last update ${esc(ST.fmtWhen(d.updated_at))}).</p></div>
         <div class="toolbar">
           <div class="seg" role="group" aria-label="Show totals in">
-            <button type="button" data-ccy="USD" class="${show === 'USD' ? 'on' : ''}" aria-pressed="${show === 'USD'}">$ USD</button>
             <button type="button" data-ccy="ILS" class="${show === 'ILS' ? 'on' : ''}" aria-pressed="${show === 'ILS'}" ${rate ? '' : 'disabled'}>₪ ILS</button>
+            <button type="button" data-ccy="USD" class="${show === 'USD' ? 'on' : ''}" aria-pressed="${show === 'USD'}">$ USD</button>
           </div>
+          ${shot}
           <button class="btn primary" type="button" id="pfAdd">＋ Add holding</button>
         </div>
       </div>
       <div class="notice info"><span aria-hidden="true">🔒</span><span>${ST.weeklyOn && ST.weeklyOn() ? 'Saved on this device. The weekly debate (below) keeps a private copy of your holdings on your own Cloudflare account.' : 'Saved only on this device, in this browser. Nothing is sent anywhere.'} Use <b>Export</b> to keep a backup file, and <b>Import</b> to restore it or move it to another device.</span></div>
+      <div id="pfImportHost"></div>
       ${form}
-      ${P.holdings.length ? `
+      ${any ? `
       <div class="strip">
-        <div class="stat"><div class="label">Value</div><div class="value num">${ST.money(t.value, show)}</div><div class="sub">${P.holdings.length} holding${P.holdings.length === 1 ? '' : 's'}</div></div>
-        <div class="stat"><div class="label">Cost</div><div class="value num">${ST.money(t.cost, show)}</div><div class="sub">what you paid</div></div>
-        <div class="stat"><div class="label">Profit / loss</div><div class="value num">${ST.signedMoney(t.pl, show)}</div><div class="sub">${ST.fmtPct(t.plPct)}</div></div>
-        <div class="stat"><div class="label">Today</div><div class="value num">${ST.signedMoney(t.today, show)}</div><div class="sub">${ST.fmtPct(t.todayPct)}</div></div>
+        <div class="stat"><div class="label">Portfolio value</div><div class="value num">${ST.money(t.value, show)}</div><div class="sub">${P.holdings.length} holding${P.holdings.length === 1 ? '' : 's'}${hasCash() ? ' + cash' : ''}</div></div>
+        <div class="stat"><div class="label">Daily change</div><div class="value num">${ST.signedMoney(t.today, show)}</div><div class="sub">${ST.fmtPct(t.todayPct)}</div></div>
+        <div class="stat"><div class="label">Total change</div><div class="value num">${ST.signedMoney(t.pl, show)}</div><div class="sub">${ST.fmtPct(t.plPct)} on ${ST.money(t.cost, show, 0)} invested</div></div>
+        <div class="stat"><div class="label">Cash</div><div class="value num">${ST.money(t.cash, show)}</div><div class="sub">${isNum(t.value) && t.value > 0 ? ((t.cash / t.value) * 100).toFixed(1) + '% of the portfolio' : '—'}</div></div>
       </div>
       <div class="table-wrap pf-table-wrap"><table class="xt pf-table">
         <thead><tr><th class="l">Holding</th><th>Shares</th><th>Avg buy</th><th>Price</th><th>Value</th><th>Cost</th><th>Profit / loss</th><th>Today</th><th>Weight</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
-        <tbody>${list.map(rowHtml).join('')}</tbody>
+        <tbody>${list.map(rowHtml).join('')}${cashRowHtml(t)}</tbody>
       </table></div>
-      <p class="fine">Value, cost and profit are in ${show === 'ILS' ? 'shekels (₪)' : 'dollars ($)'}${rate ? `, converting at today’s rate of ₪${rate.toFixed(3)} per $1` : ''}, so profit ignores past moves in the exchange rate. Prices are from the last hourly update and may be delayed.</p>
+      <p class="fine">Value, cost and profit are in ${show === 'ILS' ? 'shekels (₪), your main currency' : 'dollars ($)'}${rate ? `, converting at today’s rate of ₪${rate.toFixed(3)} per $1` : ''}, so profit ignores past moves in the exchange rate. The total change is on the money invested (cash not included); the daily change is against yesterday’s whole portfolio. Prices are from the last hourly update and may be delayed.</p>
       <div class="pf-grid">
         <section class="panel"><div class="panel-row"><h3>Allocation</h3>
           <div class="seg sm" role="group" aria-label="Group allocation by">
@@ -103,23 +145,24 @@
       </div>` : editing ? '' : emptyHtml()}
       ${ST.weeklyCard ? '<div id="pfWeekly"></div>' : ''}
       <div class="toolbar pf-io">
-        <button class="btn sm" type="button" id="pfExport" ${P.holdings.length ? '' : 'disabled'}>⬇️ Export backup (JSON)</button>
+        <button class="btn sm" type="button" id="pfExport" ${any ? '' : 'disabled'}>⬇️ Export backup (JSON)</button>
         <label class="btn sm" for="pfImport">⬆️ Import backup…</label><input type="file" id="pfImport" accept="application/json,.json" class="sr-only">
       </div>`;
     bind($app);
     if (ST.weeklyCard) ST.weeklyCard(document.getElementById('pfWeekly'));
-    if (P.holdings.length) drawPerf();
+    if (ST.portfolioImport) ST.portfolioImport.mount(document.getElementById('pfImportHost'));
+    if (any) drawPerf();
   }
 
-  const emptyHtml = () => `<div class="panel empty-state"><div class="es-icon" aria-hidden="true" style="font-size:34px">💼</div><h2>No holdings yet</h2><p>Add the stocks and ETFs you own: ticker, number of shares, the average price you paid and when you bought. We’ll show their value, your profit or loss, and how they did against the S&amp;P 500.</p><div class="toolbar" style="justify-content:center"><button class="btn primary" type="button" data-pf-add>＋ Add your first holding</button><a class="btn ghost" href="#/practice">🎮 Or practice with fake money</a></div></div>`;
+  const emptyHtml = () => `<div class="panel empty-state"><div class="es-icon" aria-hidden="true" style="font-size:34px">💼</div><h2>No holdings yet</h2><p>Add the stocks and ETFs you own: ticker, number of shares, the average price you paid and when you bought. We’ll show their value, your profit or loss, and how they did against the S&amp;P 500.</p><div class="toolbar" style="justify-content:center"><button class="btn primary" type="button" data-pf-add>＋ Add your first holding</button>${ST.portfolioImport ? '<button class="btn" type="button" data-pf-shot>📷 Import from a screenshot</button>' : ''}<a class="btn ghost" href="#/practice">🎮 Or practice with fake money</a></div></div>`;
 
   function rowHtml(r) {
     const { h, s } = r, show = P.show;
     return `<tr data-id="${esc(h.id)}">
-      <td class="l"><a class="cell-tk" href="#/stock/${encodeURIComponent(h.ticker)}"><b>${esc(h.ticker)}</b><span>${esc(s ? s.name : 'No data on the site')}</span></a>${h.date ? `<div class="fine-cell">bought ${esc(ST.fmtDate(h.date))}</div>` : ''}</td>
+      <td class="l"><a class="cell-tk" href="#/stock/${encodeURIComponent(h.ticker)}"><b>${esc(h.ticker)}</b><span>${esc(s && s.name && s.name !== h.ticker ? s.name : h.name || (s ? s.name : 'No data on the site yet'))}</span></a>${h.date ? `<div class="fine-cell">bought ${esc(ST.fmtDate(h.date))}</div>` : ''}</td>
       <td class="num">${ST.fmtShares(h.shares)}</td>
       <td class="num">${ST.money(h.price, h.currency)}</td>
-      <td class="num">${r.px != null ? ST.money(r.px, h.currency) : '<span class="muted">—</span>'}</td>
+      <td class="num">${r.px != null ? ST.money(r.px, h.currency) : '<span class="muted">—</span>'}${r.fb ? `<div class="fine-cell pf-fb" title="The site has no data for ${esc(h.ticker)} yet (requested; it’s added at the next hourly update)">price from your screenshot (${esc(ST.fmtDate(r.fb.date, { month: 'short', day: 'numeric' }))})</div>` : ''}</td>
       <td class="num">${ST.money(r.value, show)}</td>
       <td class="num">${ST.money(r.cost, show)}</td>
       <td class="num">${ST.signedMoney(r.pl, show)}<div class="fine-cell">${ST.fmtPct(r.plPct)}</div></td>
@@ -127,6 +170,26 @@
       <td class="num">${isNum(r.weight) ? r.weight.toFixed(1) + '%' : '—'}<span class="wbar"><span style="width:${isNum(r.weight) ? r.weight.toFixed(1) : 0}%"></span></span></td>
       <td class="act"><button class="icon-btn sm" type="button" data-edit="${esc(h.id)}" aria-label="Edit ${esc(h.ticker)}" title="Edit">✏️</button><button class="icon-btn sm" type="button" data-del="${esc(h.id)}" aria-label="Delete ${esc(h.ticker)}" title="Delete">🗑️</button></td>
     </tr>`;
+  }
+
+  function cashRowHtml(t) {
+    if (!hasCash()) return '';
+    const show = P.show, w = t.value > 0 ? (t.cash / t.value) * 100 : null;
+    const parts = [P.cash.ILS ? ST.money(P.cash.ILS, 'ILS') : '', P.cash.USD ? ST.money(P.cash.USD, 'USD') : ''].filter(Boolean).join(' + ');
+    return `<tr class="pf-cash-row"><td class="l"><b>💵 Cash</b><div class="fine-cell">${parts}</div></td><td></td><td></td><td></td>
+      <td class="num">${ST.money(t.cash, show)}</td><td></td><td></td><td></td>
+      <td class="num">${isNum(w) ? w.toFixed(1) + '%' : '—'}<span class="wbar"><span style="width:${isNum(w) ? w.toFixed(1) : 0}%"></span></span></td>
+      <td class="act"><button class="icon-btn sm" type="button" data-cash-edit aria-label="Edit cash" title="Edit cash">✏️</button></td></tr>`;
+  }
+  function cashFormHtml() {
+    return `<form class="panel pf-form" id="pfCashForm" novalidate>
+      <h3>💵 Cash balance</h3>
+      <div class="form-grid">
+        <div class="fld"><label for="pfCashIls">Shekels <span class="ccy-tag">₪ ILS</span></label><input id="pfCashIls" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${P.cash.ILS || ''}"></div>
+        <div class="fld"><label for="pfCashUsd">Dollars <span class="ccy-tag">$ USD</span></label><input id="pfCashUsd" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${P.cash.USD || ''}"></div>
+      </div>
+      <div class="toolbar"><button class="btn primary" type="submit">Save cash</button><button class="btn ghost" type="button" id="pfCashCancel">Cancel</button><span class="muted fine">Cash counts in the portfolio value and allocation, not in profit / loss.</span></div>
+    </form>`;
   }
 
   function formHtml(h) {
@@ -152,9 +215,11 @@
     list.forEach((r) => {
       if (!isNum(r.value) || r.value <= 0) return;
       let key = r.h.ticker;
-      if (P.alloc === 'sector') key = !r.s ? 'Unknown' : r.s.type === 'etf' ? 'ETF · ' + (r.s.etf_group || 'Other') : (r.s.sector || 'Other');
+      if (P.alloc === 'sector') key = !r.s || !r.s.type ? (r.h.fallback ? 'Waiting for data' : 'Unknown') : r.s.type === 'etf' ? 'ETF · ' + (r.s.etf_group || 'Other') : (r.s.sector || 'Other');
       groups.set(key, (groups.get(key) || 0) + r.value);
     });
+    const cv = cashValue();
+    if (isNum(cv) && cv > 0) groups.set('Cash', cv);
     const segs = [...groups].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
     return segs.length ? ST.donut(segs, { center: ST.money(segs.reduce((a, s) => a + s.value, 0), P.show, 0).replace(/<[^>]+>/g, '') }) : '<p class="muted">No priced holdings.</p>';
   }
@@ -218,7 +283,19 @@
   // ---------- events ----------
   function bind($app) {
     const rerender = () => ST.rerender();
-    $app.querySelectorAll('[data-ccy]').forEach((b) => b.addEventListener('click', () => { P.show = b.dataset.ccy; save(); rerender(); }));
+    $app.querySelectorAll('[data-ccy]').forEach((b) => b.addEventListener('click', () => { P.show = b.dataset.ccy; P.showPicked = true; save(); rerender(); }));
+    const openShot = () => { if (ST.portfolioImport) ST.portfolioImport.open(); };
+    $app.querySelectorAll('#pfShot, [data-pf-shot]').forEach((b) => b.addEventListener('click', openShot));
+    $app.querySelectorAll('[data-cash-edit]').forEach((b) => b.addEventListener('click', () => { editing = 'cash'; rerender(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+    const cf = document.getElementById('pfCashForm');
+    if (cf) {
+      document.getElementById('pfCashCancel').addEventListener('click', () => { editing = null; rerender(); });
+      cf.addEventListener('submit', (e) => {
+        e.preventDefault();
+        P.cash = cleanCash({ ILS: parseFloat(document.getElementById('pfCashIls').value) || 0, USD: parseFloat(document.getElementById('pfCashUsd').value) || 0 });
+        save(); ST.toast('Cash updated'); editing = null; rerender();
+      });
+    }
     $app.querySelectorAll('[data-alloc]').forEach((b) => b.addEventListener('click', () => { P.alloc = b.dataset.alloc; save(); rerender(); }));
     const openNew = () => { editing = 'new'; prefill = null; rerender(); const i = document.getElementById('pfTk'); if (i) i.focus(); };
     const addBtn = document.getElementById('pfAdd'); if (addBtn) addBtn.addEventListener('click', openNew);
@@ -259,7 +336,7 @@
       });
     }
     document.getElementById('pfExport').addEventListener('click', () => {
-      ST.downloadJson({ app: 'stock-themes', kind: 'portfolio', version: 1, exported_at: new Date().toISOString(), holdings: P.holdings }, `stock-themes-portfolio-${ST.today()}.json`);
+      ST.downloadJson({ app: 'stock-themes', kind: 'portfolio', version: 1, exported_at: new Date().toISOString(), holdings: P.holdings, cash: P.cash }, `stock-themes-portfolio-${ST.today()}.json`);
       ST.toast('Backup downloaded');
     });
     document.getElementById('pfImport').addEventListener('change', async (e) => {
@@ -273,6 +350,7 @@
         if (!raw) throw new Error('no holdings in this file');
         const hs = raw.map(clean).filter(Boolean);
         if (!hs.length) throw new Error('no valid holdings in this file');
+        if (j && j.cash && typeof j.cash === 'object') P.cash = cleanCash(j.cash);
         if (P.holdings.length && !confirm(`Replace your ${P.holdings.length} current holding(s) with the ${hs.length} in this file?\n\nOK = replace · Cancel = add them to your current ones`)) {
           const ids = new Set(P.holdings.map((h) => h.id));
           P.holdings = P.holdings.concat(hs.filter((h) => !ids.has(h.id)));

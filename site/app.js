@@ -2657,6 +2657,7 @@
   window.ST = Object.assign(window.ST || {}, {
     data: () => DATA, stock, isEtf, esc, isNum, fmtPrice, fmtPct, fmtCap, pill, toUsd, toast, store, setNav,
     sparkline, themesOf, iconFor, loadDetail, timeAgo, fmtWhen,
+    aiPost, requestTicker, loadImageEl, drawScaled, // (js/portfolio-import.js)
     watchlist: () => watch.slice(), categories: () => categories,
     views: EXT_VIEWS,
     onStock: (fn) => stockHooks.push(fn),

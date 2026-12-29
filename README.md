@@ -26,6 +26,7 @@ site/data/fundamentals.json  cache of the slow per-ticker Yahoo .info calls (and
 site/data/insights.json    loaded lazily by the explore cards and the stock detail
 site/js/extras.js          shared helpers for the pages below: "My stuff" menu, ticker picker, SVG charts, PWA bits
 site/js/portfolio.js       My portfolio (#/portfolio)
+site/js/portfolio-import.js  📷 Import from screenshot on the Portfolio page (+ css/portfolio-import.css)
 site/js/practice.js        Practice account (#/practice)
 site/js/lessons.js         Learn: 10 beginner lessons + quizzes (#/learn)
 site/js/calendar.js        Earnings / ex-dividend calendar (#/calendar)
@@ -40,6 +41,7 @@ site/js/debate-core.js     the debate's facts pack, candidate levels and plan ch
 site/js/research.js        🔬 Research (#/research): the Research Analyst's report + "🔬 Full research report" on stock pages
 site/css/research.css      styles for it (incl. the print / "Save as PDF" stylesheet)
 worker/research.js         the Worker's POST /research (the report's AI steps, scenarios and verdict)
+worker/portfolio-import.js the Worker's POST /extract-portfolio (reads brokerage-app screenshots)
 site/js/weekly.js          Weekly portfolio debate (#/weekly) + its settings card on the Portfolio page
 site/css/weekly.css        styles for it
 site/css/debate.css        styles for the AI Debate page
@@ -294,6 +296,25 @@ the selected tab, index and sector. The detail view has
   when every buy date is within a year, weekly from the 5-year file otherwise; dividends not included). Edit, delete,
   **Export** a JSON backup and **Import** it again (replace or merge). Saved only in this browser (`st.portfolio.v1`).
   The stock detail has "💼 Add to my portfolio" (opens the form with the ticker filled in).
+  - **Cash** in ₪ and $ (`cash: {ILS, USD}` in `st.portfolio.v1`, edit it with ✏️ on the 💵 Cash row): counted in the
+    portfolio value, the weights and the allocation donut, not in profit / loss. **₪ is the main currency** by default
+    (the $ toggle is remembered once picked). The strip shows it like an Israeli broker: portfolio value, **daily
+    change** (against yesterday's whole portfolio, cash included), **total change** (on the money invested) and cash.
+  - **Screenshot price fallback:** a holding whose ticker isn't in `summary.json` yet keeps the price read from the
+    screenshot (`fallback: {price, currency, date}`), labelled "price from your screenshot (date)", until the hourly
+    update adds the ticker (it is requested through `/request-ticker` when saved).
+  - **📷 Import from screenshot:** pick, drop or paste 1–4 screenshots of the broker's app (Hebrew right-to-left or
+    English). They are shrunk in the browser (≤1600px JPEG), sent once to `/extract-portfolio` and never stored. A
+    review table comes back before anything is saved: each holding is matched to a ticker by its printed symbol, a
+    small built-in alias list (e.g. "ANTHROPIC PBC" → `ANT`, "NVIDIA" → `NVDA`) or a fuzzy match on the English and
+    Hebrew names in `summary.json`, with a confidence chip (sure / likely / check / no match; a screenshot price far
+    from the site's lowers it). Unmatched rows get a ticker search box. Shares, average cost and its currency are
+    editable; a missing cost is derived from price + gain %, a missing quantity from the ₪ value (marked in orange).
+    Rows can be unticked or added by hand (holdings the screenshots don't show), cash goes into the ₪/$ cash fields,
+    and "Total from screenshot ₪X vs total of rows ₪Y" (plus the number of holdings the broker's allocation lists)
+    shows what's missing. Save with **Replace my portfolio** or **Merge** (same ticker → updated, others kept). Saving
+    fires the usual `st:portfolio` event, so the weekly debate re-syncs when it's on. Reading more screenshots adds to
+    the rows.
 - **🎮 Practice account** (`#/practice`): paper trading with $10,000 of fake cash at the latest site price (as of the
   last hourly update; ₪ stocks converted to dollars), buy by dollar amount or shares, fractional shares, sell part or
   all, holdings with profit/loss, transaction history, and the account's return vs SPY since the start (SPY's price
@@ -363,6 +384,7 @@ The site's base URL is the `AI_BASE` constant at the top of the AI section in `s
 | `POST /chat` | `{messages: [{role, content}], context, stream}` → Server-Sent Events (`data: {"t": "..."}` … `data: {"done": true}`), or JSON `{reply}` with `stream: false` |
 | `POST /debate` | `{ticker, horizon: "swing"\|"long", owned_at, currency_symbol, facts: [[label, value], ...], levels: {stops, targets, entries: [{id, price, rule}], rr: [{stop_id, r2, r3}]}}` → Server-Sent Events: `{"ev":"meta"}`, then per round `{"ev":"start","round","role"}`, `{"ev":"t","round","t"}` tokens, `{"ev":"end","round","text"}`; then `{"ev":"judge","judge":{verdict, confidence, headline, scorecard, overall_winner, entry_plan: {action, entry_id, note}, stop_loss_id, take_profit_1_id, take_profit_2_id, buy_trigger_id, exit_plan, reasoning, what_would_change_my_mind}}` and `{"ev":"done","neurons","calls","ms"}` (or `{"ev":"error","message"}`) |
 | `POST /research` | `{ticker, horizon, owned_at, price, currency_symbol, facts: [[label, value, groups], ...], levels}` → Server-Sent Events: `{"ev":"meta","steps"}`, per section `{"ev":"start","step","id","title"}`, `{"ev":"t","step","t"}`, `{"ev":"end","step","text"}`; `{"ev":"scenarios","scenarios":{bull, base, bear: {target, probability, story, basis}, expected}}`; `{"ev":"verdict","verdict":{recommendation, confidence, headline, thesis, fair_value: {low, high, basis}, entry_plan, stop_loss_id, take_profit_1_id, take_profit_2_id, buy_trigger_id, exit_plan, watch, what_would_change_it}}`; `{"ev":"done","neurons","calls","ms"}` (or `{"ev":"error","message"}`) |
+| `POST /extract-portfolio` | `{images: ["data:image/jpeg;base64,...", ...] (1–4, each like /analyze-image), lang: "he"\|"en"\|"auto"}` → `{holdings: [{name, symbol, quantity, avg_cost, price, currency: USD\|ILS\|ILA, value_ils, pct_of_portfolio, gain_pct, asset_type: stock\|etf\|other}], cash: [{currency, amount}], totals: {total_value_ils, daily_change, daily_change_pct, total_change, total_change_pct}, groups: [{label, kind, count, value_ils, pct}], notes, images: [{screen, holdings, neurons, ms}], model, neurons}` |
 | `POST /request-ticker` | `{ticker}` → validates (`^[A-Z]{1,5}(-[A-Z]{1,2})?$` or `^[A-Z0-9]{1,8}\.TA$`, 12 chars max) and stores it in KV |
 | `GET /requested-tickers` | the requested list, public JSON (read by `fetch_data.py`) |
 | `POST /weekly/sync` | `{key, enabled, day: 0–6, time: "HH:MM" (Israel, :00/:30), horizon: "long"\|"swing", watch, holdings: [{ticker, shares, price, currency}], watchlist}` (max 60 each); switching off clears the holdings |
@@ -388,6 +410,19 @@ about 18–22 neurons per chart (≈1,100 input tokens, the image is ≈280 of t
 account) ignored the JSON format and called the landscape a chart. The model answers in JSON, which the Worker
 validates and normalizes (numbers only where readable, signal forced to Bullish / Bearish / Neutral / unclear).
 Images are checked by MIME type and magic bytes, used for the one AI call and never stored or logged.
+
+**Portfolio screenshots** (`/extract-portfolio`, `worker/portfolio-import.js`) make one Gemma 4 vision call per image
+(in parallel, 900 max tokens, temperature 0.1, one retry if the JSON doesn't parse) and merge the results: holdings
+de-duplicated by symbol or normalized name ("NVIDIA Corporation" = "NVIDIA CORP"), the first readable value of each
+field wins; cash by currency; totals and the allocation groups first seen. The prompt teaches the Hebrew broker labels
+(כמות נוכחית, שער עלות, שער בסיס, מטבע תצוגה, מהתיק %, שווי נוכחי במטבע ראשי, שווי תיק, שינוי יומי/כולל, פילוח תיק:
+ני"ע זרים / קרנות סל / מזומן…) and right-to-left rows, says null when unreadable, never guess a number or a ticker,
+and to ignore account numbers and personal details; every returned string is scrubbed again (runs of 5+ digits,
+e-mails, phones). Only counts are logged. Measured: **about 19–24 neurons per screenshot** (≈1,700 input tokens of
+which the image is a fixed ~280 whatever its size, 190–310 output), 3–11 s. On the owner's real screenshots it read
+the holding page (name, quantity, cost, price, currency, gain %, usually the ₪ value) and the home page (total, daily
+and total change, the three allocation groups, cash) correctly; the % of portfolio row was usually missed and the
+half-visible list row at the top was sometimes skipped.
 
 **AI Debate** (`/debate`) runs five calls in sequence on the same model, each seeing the earlier rounds: Defender
 opening, Attacker opening, Defender rebuttal, Attacker rebuttal (streamed, ~320 max tokens each), then the Judge
@@ -416,10 +451,14 @@ AI usage, reported in the `done` event and logged): **about 120–137 neurons pe
 - Research reports: at most 4 per IP per hour (`RESEARCH_PER_IP_HOUR`), each counts as 7 AI calls (`RESEARCH_WEIGHT`)
   in the per-IP and global call caps, and is charged its estimated neurons up front (~140–190 from the real prompt
   sizes and max tokens). Body ≤ 24 KB; facts pack capped at 7,000 characters.
+- Portfolio screenshots: at most 6 extractions per IP per hour (`EXTRACT_PER_IP_HOUR`), each screenshot counts as
+  `IMAGE_WEIGHT` (2) AI calls in the per-IP and global call caps (a 4-screenshot import = 8), charged ~40 estimated
+  neurons per screenshot up front. 1–4 images, each ≤1.5M base64 characters and a real JPEG/PNG/WebP (415 otherwise),
+  body ≤ 6.4 MB.
 - Input caps: 24 KB body, chat messages 1,500 characters, the last 10 messages (9,000 characters) of history,
   700 output tokens for chat and 800 for chart analysis. Requested tickers: 300 max, 10 new ones per IP per hour.
 - Limits can be changed without editing code: `wrangler deploy --var AI_PER_IP_HOUR:60` (also `AI_PER_IP_DAY`,
-  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`, `DEBATE_PER_IP_HOUR`, `DEBATE_WEIGHT`, `RESEARCH_PER_IP_HOUR`, `RESEARCH_WEIGHT`).
+  `DAILY_NEURONS`, `DAILY_CALLS`, `IMAGE_PER_IP_HOUR`, `IMAGE_WEIGHT`, `EXTRACT_PER_IP_HOUR`, `DEBATE_PER_IP_HOUR`, `DEBATE_WEIGHT`, `RESEARCH_PER_IP_HOUR`, `RESEARCH_WEIGHT`).
 
 **Redeploy** (wrangler 4):
 
