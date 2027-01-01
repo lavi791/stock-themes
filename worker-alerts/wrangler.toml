@@ -2,6 +2,7 @@
 # and AI good/bad/neutral tags for news headlines.
 # Deploy:  cd worker-alerts && wrangler deploy
 # Secret:  wrangler secret put NTFY_TOPIC   (the ntfy topic your phone subscribes to; never commit it)
+# Secret:  wrangler secret put OWNER_CODE   (makes the alerts private: only browsers with this code can see or change them)
 name = "stock-themes-alerts"
 main = "index.js"
 compatibility_date = "2025-09-01"

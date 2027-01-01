@@ -1,7 +1,7 @@
 /* ⚖️ AI Debate page (js/debate.js) */
 :root { --def: #22c55e; --att: #f43f5e; --jud: #e0b43a; --def-soft: rgba(34,197,94,.10); --att-soft: rgba(244,63,94,.10); --jud-soft: rgba(224,180,58,.12); --entry: #3b82f6; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --def: #059669; --att: #e11d48; --jud: #a16207; --def-soft: rgba(5,150,105,.08); --att-soft: rgba(225,29,72,.07); --jud-soft: rgba(161,98,7,.09); --entry: #2563eb; } }
-:root[data-theme="light"] { --def: #059669; --att: #e11d48; --jud: #a16207; --def-soft: rgba(5,150,105,.08); --att-soft: rgba(225,29,72,.07); --jud-soft: rgba(161,98,7,.09); --entry: #2563eb; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --def: #047857; --att: #be123c; --jud: #a16207; --def-soft: rgba(5,150,105,.08); --att-soft: rgba(225,29,72,.07); --jud-soft: rgba(161,98,7,.09); --entry: #2563eb; } }
+:root[data-theme="light"] { --def: #047857; --att: #be123c; --jud: #a16207; --def-soft: rgba(5,150,105,.08); --att-soft: rgba(225,29,72,.07); --jud-soft: rgba(161,98,7,.09); --entry: #2563eb; }
 
 .db-c-def { color: var(--def); } .db-c-att { color: var(--att); } .db-c-jud { color: var(--jud); }
 

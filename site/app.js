@@ -724,7 +724,7 @@
     if (!sortState[sortKey]) sortState[sortKey] = { key: defaultSort, dir: -1 };
     const withThemes = tcols.some((c) => c.key === 'themes');
     const html = `<div class="table-wrap"><table class="stocks${withThemes ? ' with-themes' : ''}${tcols.length > 11 ? ' compact' : ''}" id="${id}"><thead><tr>
-        ${tcols.map((c) => `<th class="${c.l ? 'l ' : ''}${c.nosort ? '' : 'sortable'}" data-key="${c.key}" ${c.nosort ? '' : 'tabindex="0" role="button"'}>${c.label} <span class="arrow"></span></th>`).join('')}
+        ${tcols.map((c) => `<th class="${c.l ? 'l ' : ''}${c.nosort ? '' : 'sortable'}" data-key="${c.key}" >${c.nosort ? c.label : `<span class="th-btn" tabindex="0" role="button">${c.label} <span class="arrow"></span></span>`}</th>`).join('')}
       </tr></thead><tbody></tbody></table></div>${pageSize ? `<div class="table-more" id="${id}More"></div>` : ''}`;
     function mount(getList, emptyHtml) {
       const table = document.getElementById(id);
@@ -771,7 +771,7 @@
           const on = th.dataset.key === st.key;
           th.classList.toggle('sorted', on);
           th.setAttribute('aria-sort', on ? (st.dir > 0 ? 'ascending' : 'descending') : 'none');
-          th.querySelector('.arrow').textContent = on ? (st.dir > 0 ? '▲' : '▼') : '';
+          const arrow = th.querySelector('.arrow'); if (arrow) arrow.textContent = on ? (st.dir > 0 ? '▲' : '▼') : '';
         });
         shown = pageSize ? Math.min(pageSize, list.length) : list.length;
         rowsEl.innerHTML = list.length ? list.slice(0, shown).map(rowHtml).join('') : `<tr><td colspan="${tcols.length}" class="l" style="position:static">${emptyHtml || '<div class="empty" style="padding:28px 0">No stocks match these filters.</div>'}</td></tr>`;
@@ -1292,7 +1292,7 @@
         ${actions}
         <div class="insight-panel">${insightHtml(ins, { loading })}${INSIGHTS ? disclaimerHtml() : ''}</div>
         <div class="quote"><span class="px num" id="qPx">${fmtPrice(s.price, s.currency)}</span><span id="qChg">${pill(s.change_1d)} <span class="muted" style="font-size:13px">today</span></span><span class="hover-read" id="qHover">Close ${esc(s.last_close_date || '')}</span></div>
-        <div class="chart-head"><div class="seg" role="tablist">${['1M', '6M', '1Y', '5Y'].map((r) => `<button type="button" data-range="${r}" class="${r === modalRange ? 'on' : ''}">${r}</button>`).join('')}</div><span id="rangeRet" class="num"></span></div>
+        <div class="chart-head"><div class="seg" role="group" aria-label="Chart period">${['1M', '6M', '1Y', '5Y'].map((r) => `<button type="button" data-range="${r}" class="${r === modalRange ? 'on' : ''}">${r}</button>`).join('')}</div><span id="rangeRet" class="num"></span></div>
         <div class="chart" id="pxChart"></div>
         ${loading ? '' : `<div class="ai-bar">
           <button class="btn sm ai-btn" type="button" id="aiChartBtn">🤖 Analyze chart with AI <span class="muted" id="aiRangeLbl">(${modalRange})</span></button>

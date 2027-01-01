@@ -14,19 +14,28 @@
   const ld = (k, f) => { try { const v = localStorage.getItem(k); return v == null ? f : JSON.parse(v); } catch (e) { return f; } };
   const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full or blocked */ } };
 
+  const K_CODE = 'st.alerts.code';         // the owner code, if the alerts are locked (kept on this device only)
+  const ownerCode = () => String(ld(K_CODE, '') || '');
+  function headersFor(path, opts) {
+    const h = opts.body ? { 'Content-Type': 'application/json' } : {};
+    if (ownerCode() && path !== '/news-tag') h['X-Owner-Code'] = encodeURIComponent(ownerCode());
+    return h;
+  }
+
   /** fetch JSON from the Worker; throws Error(message) with a friendly text. */
   async function api(path, opts = {}) {
     if (navigator.onLine === false) throw new Error('You seem to be offline.');
     let res;
     try {
-      res = await fetch(API + path, Object.assign({ headers: opts.body ? { 'Content-Type': 'application/json' } : {} }, opts, { body: opts.body ? JSON.stringify(opts.body) : undefined }));
+      res = await fetch(API + path, Object.assign({ headers: headersFor(path, opts) }, opts, { body: opts.body ? JSON.stringify(opts.body) : undefined }));
     } catch (e) { throw new Error('Couldn’t reach the alerts service. Check your connection and try again.'); }
     let j = null;
     try { j = await res.json(); } catch (e) { /* not JSON */ }
     if (!res.ok || !j || j.ok === false) throw Object.assign(new Error((j && j.message) || `The alerts service had a problem (error ${res.status}).`), { code: j && j.error });
     return j;
   }
-  ST.alertsCall = api;
+  // Other pages (Debate, Research, Weekly) have no code box, so they point here.
+  ST.alertsCall = (path, opts) => api(path, opts).catch((e) => { if (e.code === 'owner_code') e.message = 'Your alerts are locked. Open the Alerts page and enter your owner code first.'; throw e; });
 
   // ---------- formatting ----------
   const sym = (cur) => ({ USD: '$', ILS: '₪', EUR: '€', GBP: '£' }[cur || 'USD'] || '');
@@ -216,15 +225,22 @@
     const list = document.getElementById('alList');
     try {
       const [a, s, f] = await Promise.all([api('/alerts'), api('/settings'), api('/following').catch(() => ({ following: null }))]);
-      state = Object.assign(state, { alerts: a.alerts, max: a.max, last: a.last_check, settings: s.settings, lastSummary: s.last_summary, error: null });
+      state = Object.assign(state, { alerts: a.alerts, max: a.max, last: a.last_check, settings: s.settings, lastSummary: s.last_summary, error: null, locked: false });
       const si = document.getElementById('alSyncInfo'); if (si) si.innerHTML = syncInfo(f.following);
-    } catch (e) { state.error = e.message; }
+    } catch (e) { state.error = e.message; state.locked = e.code === 'owner_code'; }
     if (!document.getElementById('alList')) return; // navigated away
     paintSettings();
     paintList(list);
   }
 
+  function paintLock(el) {
+    el.innerHTML = `<form class="notice" id="alLock"><span aria-hidden="true">🔒</span><span><label for="alCode">${esc(state.error)}</label>
+      <input id="alCode" type="password" autocomplete="off" required> <button class="btn sm" type="submit">Unlock</button></span></form>`;
+    document.getElementById('alLock').onsubmit = (e) => { e.preventDefault(); sv(K_CODE, document.getElementById('alCode').value.trim()); load(); };
+  }
+
   function paintList(el) {
+    if (state.error && state.locked) return paintLock(el);
     if (state.error) { el.innerHTML = `<div class="notice"><span>⚠️</span><span>${esc(state.error)} <button class="btn sm" type="button" id="alRetry">Retry</button></span></div>`; document.getElementById('alRetry').onclick = load; return; }
     const alerts = (state.alerts || []).slice().sort((a, b) => (a.status === b.status ? (b.created_at || '').localeCompare(a.created_at || '') : a.status === 'active' ? -1 : 1));
     document.getElementById('alCount').textContent = alerts.length ? `${alerts.length} / ${state.max}` : '';

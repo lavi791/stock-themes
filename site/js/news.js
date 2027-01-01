@@ -145,7 +145,7 @@
   function rowHtml(it, showTicker) {
     const t = tags[it.key];
     return `<li class="nw-row" data-nk="${esc(it.key)}">
-      <span class="nw-tag loading" aria-label="Loading AI tag" title="Loading AI tag">${t ? '' : '<i></i>'}</span>
+      <span class="nw-tag loading" role="img" aria-label="Loading AI tag" title="Loading AI tag">${t ? '' : '<i></i>'}</span>
       <div class="nw-body">
         <a class="nw-title" href="${esc(safeLink(it.link))}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
         <div class="nw-meta">${showTicker ? [it.ticker, ...(it.also || [])].map((t) => `<a class="nw-tk" href="#/stock/${encodeURIComponent(t)}">${esc(t)}</a>`).join(', ') + ' · ' : ''}${esc(it.publisher)}${it.date ? ` · <time datetime="${esc(it.date)}" title="${esc(ST.fmtWhen ? ST.fmtWhen(it.date) : it.date)}">${esc(ST.timeAgo(it.date))}</time>` : ''}</div>
@@ -220,7 +220,7 @@
       items.set(it.key, it);
       li.classList.add('nw-row', 'nw-in-modal');
       li.dataset.nk = it.key;
-      li.insertAdjacentHTML('afterbegin', '<span class="nw-tag loading" aria-label="Loading AI tag"><i></i></span>');
+      li.insertAdjacentHTML('afterbegin', '<span class="nw-tag loading" role="img" aria-label="Loading AI tag"><i></i></span>');
       const a = li.querySelector('a');
       if (a) a.insertAdjacentHTML('beforeend', '<div class="nw-why" hidden></div>');
     });

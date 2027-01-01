@@ -578,6 +578,7 @@ For reliable delivery, create a free ntfy.sh account, make an access token and r
 ```
 cd worker-alerts
 wrangler secret put NTFY_TOPIC        # paste the new topic; it is never stored in the repo or the site
+wrangler secret put OWNER_CODE        # a password you choose; locks your alerts so other visitors can't see or change them
 ```
 
 and subscribe to the new topic in the ntfy app (unsubscribe from the old one).
