@@ -71,3 +71,4 @@
 .news li.nw-in-modal { display: flex; gap: 8px; align-items: flex-start; }
 .news li.nw-in-modal > .nw-tag { margin-top: 11px; }
 .news li.nw-in-modal > a { flex: 1; min-width: 0; }
+.al-steps a { text-decoration: underline; text-underline-offset: 2px; }

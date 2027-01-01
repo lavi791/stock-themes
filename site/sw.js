@@ -5,7 +5,7 @@
    - Data (data/*.json): network first, cache fallback, so the site still opens offline with the last data.
      When a data file comes from the cache the page is told, and shows an "offline" banner.
    - Never cached: the Cloudflare Worker API (any non-GET request, any *.workers.dev host). */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = `st-shell-${VERSION}`;
 const DATA = 'st-data';
 const CDN = 'st-cdn';

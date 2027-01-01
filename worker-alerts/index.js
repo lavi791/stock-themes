@@ -35,6 +35,7 @@ const ALERTS_CRON = '*/15 6-21 * * 1-5';
 const SUMMARY_CRON = '15 21 * * 1-5';
 
 const LIMITS = {
+  badCodesPerIpHour: 10,   // wrong owner codes per IP per hour
   alertsMax: 100,
   writesPerIpHour: 120,     // POST/DELETE on alerts, following, settings
   testPerIpHour: 6, testPerDay: 30,
@@ -65,7 +66,7 @@ function originAllowed(origin, env) {
   return list.includes(origin);
 }
 function corsHeaders(origin, env) {
-  const h = { 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  const h = { 'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Owner-Code', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
   if (originAllowed(origin, env)) h['Access-Control-Allow-Origin'] = origin;
   return h;
 }
@@ -73,6 +74,22 @@ function json(data, status, cors) {
   return new Response(JSON.stringify(data), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors) });
 }
 const fail = (status, code, message, cors) => json({ ok: false, error: code, message }, status, cors);
+
+/** The alerts, settings and test messages belong to one person. The Origin check alone can't protect them: any visitor
+    of the public site passes it, and scripts can fake it. Set the OWNER_CODE secret to lock them
+    (wrangler secret put OWNER_CODE); until it is set everything works as before. Returns a Response when refused. */
+async function requireOwner(req, env, ip, cors) {
+  if (!env.OWNER_CODE) return null;
+  let given = req.headers.get('X-Owner-Code') || '';
+  try { given = decodeURIComponent(given); } catch (e) { /* not encoded */ }
+  const [a, b] = await Promise.all([sha('owner|' + given, 32), sha('owner|' + env.OWNER_CODE, 32)]); // hashes, so timing tells nothing
+  const no = (msg) => fail(401, 'owner_code', msg, cors);
+  if (!given) return no('These alerts are private. Enter the owner code to open them.');
+  if (a === b) return null;
+  const id = await sha('ip|' + ip);
+  const r = await hub(env).hit('code', id, LIMITS.badCodesPerIpHour, 3600);
+  return r.ok ? no('That owner code isn’t right.') : fail(429, 'rate_limited', 'Too many wrong codes. Try again in an hour.', cors);
+}
 
 const today = (d) => (d || new Date()).toISOString().slice(0, 10);
 async function sha(text, bytes) {
@@ -641,6 +658,10 @@ export default {
             limits: { alerts_max: LIMITS.alertsMax, daily_neurons: parseInt(env.DAILY_NEURONS, 10) >= 0 ? parseInt(env.DAILY_NEURONS, 10) : LIMITS.dailyNeurons, news_items_per_call: LIMITS.newsItemsMax, news_calls_per_ip_hour: LIMITS.newsCallsPerIpHour, writes_per_ip_hour: LIMITS.writesPerIpHour, tests_per_ip_hour: LIMITS.testPerIpHour, tests_per_day: LIMITS.testPerDay },
             last_check: lastCheck, last_summary: lastSummary, time: new Date().toISOString() }, 200, cors);
         }
+        if (path === '/alerts' || path === '/settings' || path === '/following') {
+          const no = await requireOwner(req, env, req.headers.get('CF-Connecting-IP') || 'unknown', cors);
+          if (no) return no;
+        }
         if (path === '/alerts') {
           const h = hub(env);
           const [alerts, lastCheck] = await Promise.all([h.listAlerts(), h.getState('last_check')]);
@@ -662,6 +683,10 @@ export default {
       const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
 
       if (path === '/news-tag' && req.method === 'POST') return await handleNewsTag(req, env, ip, cors, ctx);
+
+      // Everything below changes the owner's alerts or messages their phone.
+      const notOwner = await requireOwner(req, env, ip, cors);
+      if (notOwner) return notOwner;
 
       if (path === '/test' && req.method === 'POST') {
         const lim = (await limitIp(env, ip, 'test', LIMITS.testPerIpHour, cors, 'Too many test notifications this hour.')) || (await limitGlobal(env, 'testd', LIMITS.testPerDay, cors, 'Too many test notifications today.'));

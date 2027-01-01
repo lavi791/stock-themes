@@ -278,7 +278,7 @@
     $app.innerHTML = `
       <div class="page-head"><div><h1>🎓 Learn the basics</h1><p>Ten short lessons for beginners, with real examples from the site and a quick quiz at the end of each.</p></div>
         ${nextUp ? `<a class="btn primary" href="#/learn/${nextUp.id}">${n ? 'Continue' : 'Start'}: ${esc(nextUp.title)} →</a>` : ''}</div>
-      <div class="learn-progress panel"><div class="lp-top"><b>${n} of ${LESSONS.length} lessons completed</b><span class="muted fine">saved in this browser</span></div><div class="lp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${LESSONS.length}" aria-valuenow="${n}"><span style="width:${(n / LESSONS.length) * 100}%"></span></div></div>
+      <div class="learn-progress panel"><div class="lp-top"><b>${n} of ${LESSONS.length} lessons completed</b><span class="muted fine">saved in this browser</span></div><div class="lp-bar" role="progressbar" aria-label="Lessons completed" aria-valuemin="0" aria-valuemax="${LESSONS.length}" aria-valuenow="${n}"><span style="width:${(n / LESSONS.length) * 100}%"></span></div></div>
       <ol class="lesson-grid">${LESSONS.map((l, i) => `<li><a class="lesson-card${p.done[l.id] ? ' done' : ''}" href="#/learn/${l.id}">
         <span class="lc-icon" aria-hidden="true">${l.icon}</span><span class="lc-text"><span class="lc-n">Lesson ${i + 1}</span><b>${esc(l.title)}</b>${p.done[l.id] ? `<span class="lc-score">Quiz ${p.best[l.id] || 0}/3</span>` : ''}</span>
         <span class="lc-check" aria-label="${p.done[l.id] ? 'completed' : 'not done yet'}">${p.done[l.id] ? '✓' : ''}</span></a></li>`).join('')}</ol>
